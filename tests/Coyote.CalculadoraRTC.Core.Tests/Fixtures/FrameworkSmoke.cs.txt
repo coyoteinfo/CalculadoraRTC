@@ -1,0 +1,60 @@
+// Run against a temporary database prepared with OfficialSchema.sql.
+using System;
+using System.IO;
+using System.Reflection;
+using Coyote.CalculadoraRTC.Core.Data;
+using Coyote.CalculadoraRTC.Core.Numerics;
+
+internal static class FrameworkSmoke
+{
+    private static int Main(string[] args)
+    {
+        if (args.Length > 2 && args[2] == "native-load-failure")
+        {
+            try { new OfficialDatabase(args[0]).GetLatestVersion(); }
+            catch (DllNotFoundException error)
+            {
+                Console.WriteLine("PASS native load rejected: " + error.Message);
+                return 0;
+            }
+            return 13;
+        }
+        if (TaxMath.Divide(ExactDecimal.One, ExactDecimal.Parse("3")).ToString()
+            != "0.3333333333333333333333333333333333") return 1;
+        if (TaxMath.FormatCurrency(ExactDecimal.Parse("2.005")) != "2.00") return 2;
+
+        var database = new OfficialDatabase(args[0]);
+        if (database.GetLatestVersion() != "1.0") return 3;
+        var date = new DateTime(2026, 12, 31);
+        if (!database.NcmExists("01012100", date) || database.GetNcmDescription("01012100", 8, date) != "Serviço") return 4;
+        if (database.NcmExists("01012100", date.AddDays(1))) return 5;
+        string missing = args[0] + ".missing";
+        try { new OfficialDatabase(missing).GetLatestVersion(); return 6; }
+        catch (IOException) { if (File.Exists(missing)) return 7; }
+
+        var sqlite = typeof(OfficialDatabase).Assembly.GetType("Coyote.CalculadoraRTC.Core.Data.SqliteDatabase", true);
+        var version = (int)sqlite.GetProperty("Version", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null, null);
+        if (version != 3055000) return 8;
+        var open = typeof(OfficialDatabase).GetMethod("OpenConnection", BindingFlags.Instance | BindingFlags.NonPublic);
+        using (var connection = (IDisposable)open.Invoke(database, null))
+        {
+            var readOnly = sqlite.GetProperty("IsReadOnly", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (!(bool)readOnly.GetValue(connection, null)) return 9;
+            var scalar = sqlite.GetMethod("Scalar", BindingFlags.Instance | BindingFlags.NonPublic,
+                null, new[] { typeof(string), typeof(object[]) }, null);
+            try
+            {
+                scalar.Invoke(connection, new object[] { "DELETE FROM NCM", new object[0] });
+                return 10;
+            }
+            catch (TargetInvocationException error)
+            {
+                if (!(error.InnerException is IOException) ||
+                    !error.InnerException.Message.StartsWith("SQLite error 8:", StringComparison.Ordinal)) return 11;
+            }
+        }
+        if (args.Length > 1 && args[1] != (IntPtr.Size * 8).ToString()) return 12;
+        Console.WriteLine("PASS process=" + (IntPtr.Size * 8) + ", runtime=" + Environment.Version + ", SQLite=" + version);
+        return 0;
+    }
+}

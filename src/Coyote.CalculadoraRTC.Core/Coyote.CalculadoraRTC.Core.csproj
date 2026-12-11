@@ -5,6 +5,38 @@
 		<LangVersion>latest</LangVersion>
 		<Nullable>disable</Nullable>
 		<ImplicitUsings>disable</ImplicitUsings>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<RtcSqliteVersion>3.55.0</RtcSqliteVersion>
 	</PropertyGroup>
+
+	<ItemGroup Condition="'$(TargetFramework)' == 'net45'">
+		<Reference Include="System.Numerics" />
+	</ItemGroup>
+	<ItemGroup>
+		<None Include="..\..\THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="" />
+		<None Remove="README.md" />
+		<None Include="README.md" Pack="true" PackagePath="" />
+	</ItemGroup>
+	<ItemGroup>
+		<PackageDownload Include="SourceGear.sqlite3" Version="[$(RtcSqliteVersion)]" />
+		<None Include="buildTransitive/Coyote.CalculadoraRTC.Core.targets" Pack="true" PackagePath="buildTransitive/;build/" />
+		<InternalsVisibleTo Include="Coyote.CalculadoraRTC.Core.Tests" />
+	</ItemGroup>
+
+	<PropertyGroup>
+		<RtcSqliteNativeRoot>$(NuGetPackageRoot)sourcegear.sqlite3/$(RtcSqliteVersion)/runtimes</RtcSqliteNativeRoot>
+	</PropertyGroup>
+	<ItemGroup>
+		<None Include="$(RtcSqliteNativeRoot)/../LICENSE.txt" Pack="true" PackagePath="SQLite-LICENSE.txt" />
+		<None Include="$(RtcSqliteNativeRoot)/**/e_sqlite3.dll;$(RtcSqliteNativeRoot)/**/libe_sqlite3.so;$(RtcSqliteNativeRoot)/**/libe_sqlite3.dylib"
+		      Exclude="$(RtcSqliteNativeRoot)/android-*/**;$(RtcSqliteNativeRoot)/maccatalyst-*/**"
+		      Pack="true" PackagePath="runtimes/%(RecursiveDir)$([System.String]::Copy('%(Filename)').Replace('e_sqlite3', 'rtc_sqlite3'))%(Extension)" />
+		<!-- Executables using a project reference do not resolve this project's packed RID assets. -->
+		<None Include="$(RtcSqliteNativeRoot)/$(NETCoreSdkPortableRuntimeIdentifier)/native/*"
+		      Exclude="$(RtcSqliteNativeRoot)/**/*.a" Condition="'$(TargetFramework)' == 'netstandard2.0'"
+		      Pack="false" CopyToOutputDirectory="PreserveNewest"
+		      Link="$([System.String]::Copy('%(Filename)').Replace('e_sqlite3', 'rtc_sqlite3'))%(Extension)" />
+	</ItemGroup>
+	<Import Project="buildTransitive/Coyote.CalculadoraRTC.Core.targets" />
 
 </Project>
