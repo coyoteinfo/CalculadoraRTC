@@ -16,6 +16,9 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <ProjectReference Include="..\..\src\Coyote.CalculadoraRTC.Core\Coyote.CalculadoraRTC.Core.csproj" />
+    <None Update="Fixtures\OfficialSchema.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures\JavaOracle.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

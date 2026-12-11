@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup Condition="'$(RtcSqliteNativeRoot)' == ''">
+    <RtcSqliteNativeRoot>$(MSBuildThisFileDirectory)../runtimes</RtcSqliteNativeRoot>
+    <RtcSqliteNativeFile>rtc_sqlite3.dll</RtcSqliteNativeFile>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RtcSqliteNativeFile)' == ''">
+    <RtcSqliteNativeFile>e_sqlite3.dll</RtcSqliteNativeFile>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETFramework' Or '$(TargetFramework)' == 'net45'">
+    <None Include="$(RtcSqliteNativeRoot)/win-x86/native/$(RtcSqliteNativeFile)" Link="rtc-sqlite/x86/rtc_sqlite3.dll"
+          CopyToOutputDirectory="PreserveNewest" Pack="false" />
+    <None Include="$(RtcSqliteNativeRoot)/win-x64/native/$(RtcSqliteNativeFile)" Link="rtc-sqlite/x64/rtc_sqlite3.dll"
+          CopyToOutputDirectory="PreserveNewest" Pack="false" />
+  </ItemGroup>
+</Project>
