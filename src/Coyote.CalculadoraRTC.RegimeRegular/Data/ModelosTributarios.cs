@@ -68,7 +68,21 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Data
         internal DateTime? FimVigencia { get; set; }
     }
 
-    internal sealed class ValorTributario { internal ExactDecimal Valor { get; set; } }
+    internal sealed class TipoDocumentoFiscal
+    {
+        internal long Id { get; set; }
+        internal long? Tipo { get; set; }
+        internal string Sigla { get; set; }
+        internal string Descricao { get; set; }
+        internal bool? PermiteNcmZero { get; set; }
+        internal bool? PossuiTratamento { get; set; }
+    }
+
+    internal sealed class AliquotaAdRem
+    {
+        internal ExactDecimal Valor { get; set; }
+        internal string Unidade { get; set; }
+    }
 
     internal sealed class AliquotaPadrao
     {

@@ -32,7 +32,7 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Tests
                 INSERT INTO CLASSIFICACAO_TRIBUTARIA(CLTR_ID,CLTR_CD,CLTR_DESCRICAO,CLTR_MEMORIA_CALCULO,CLTR_SITR_ID,CLTR_TIPO_ALIQUOTA,CLTR_NOMENCLATURA,CLTR_INICIO_VIGENCIA,CLTR_FIM_VIGENCIA,CLTR_IND_GMONOPADRAO)
                     VALUES(100,'000001','Classificação','',10,'Padrão','NCM','2026-01-01','2026-12-31',1);
                 INSERT INTO TRATAMENTO_TRIBUTARIO(TRTR_ID,TRTR_DESCRICAO,TRTR_EXPRESSAO_ALIQUOTA,TRTR_EXPRESSAO_BASE_CALCULO,TRTR_EXPRESSAO_TRIBUTO_CALCULADO,TRTR_EXPRESSAO_TRIBUTO_DEVIDO,TRTR_IN_INCOMPATIVEL_COM_SUSPENSAO,TRTR_IN_EXIGE_GRUPO_DESONERACAO,TRTR_IN_POSSUI_PERCENTUAL_REDUCAO,TRTR_IN_POSSUI_AJUSTE,TRTR_IN_POSSUI_REDUTOR,TRTR_INICIO_VIGENCIA)
-                    VALUES(200,'Normal','ALIQUOTA','BASE_CALCULO','BASE_CALCULO * ALIQUOTA','TRIBUTO_CALCULADO',0,0,1,0,0,'2026-01-01');
+                    VALUES(200,'Normal','aliquota','baseCalculoInformada-impostoSeletivoInformado+impostoSeletivoCalculado','baseCalculo*aliquotaEfetiva','tributoCalculado',0,0,1,0,0,'2026-01-01');
                 INSERT INTO TRATAMENTO_CLASSIFICACAO(TRCL_ID,TRCL_CLTR_ID,TRCL_TRTR_ID,TRCL_INICIO_VIGENCIA,TRCL_FIM_VIGENCIA)
                     VALUES(1,100,200,'2026-01-01','2026-12-31');
                 INSERT INTO ALIQUOTA_REFERENCIA(ALRE_ID,ALRE_VALOR,ALRE_INICIO_VIGENCIA,ALRE_FIM_VIGENCIA,ALRE_TBTO_ID)
@@ -41,6 +41,26 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Tests
                     VALUES(1,0.125,43,NULL,1,'ACRESCIMO','2026-01-01','2026-12-31'),(2,0,43,4314902,1,'SUBSTITUICAO','2026-01-01','2026-12-31');
                 INSERT INTO PERCENTUAL_REDUCAO(PERE_ID,PERE_CLTR_ID,PERE_TBTO_ID,PERE_VALOR,PERE_INICIO_VIGENCIA,PERE_FIM_VIGENCIA)
                     VALUES(1,100,2,0,'2026-01-01','2026-12-31');");
+            Executar(@"
+                INSERT INTO TIPO_DFE(TPDF_ID,TPDF_TIPO,TPDF_SIGLA,TPDF_DESCRICAO,TPDF_INICIO_VIGENCIA,TPDF_FIM_VIGENCIA,TPDF_B_PERMITE_NCM_ZERO,TPDF_B_POSSUI_TRATAMENTO_CALCULADORA) VALUES(1,55,'NFe','Nota','2026-01-01','2026-12-31',1,1);
+                INSERT INTO TIPO_DFE_CLASSIFICACAO(TDCL_ID,TDCL_TPDF_ID,TDCL_CLTR_ID,TDCL_INICIO_VIGENCIA,TDCL_FIM_VIGENCIA) VALUES(1,1,100,'2026-01-01','2026-12-31');
+                INSERT INTO NCM(NCM_CD,NCM_DESCRICAO,NCM_INICIO_VIGENCIA) VALUES('12','Grupo','2020-01-01'),('1234','Subgrupo','2020-01-01'),('12345678','Produto','2020-01-01'),('12349999','Outro','2020-01-01');
+                INSERT INTO NBS(NBS_CD,NBS_DESCRICAO,NBS_INICIO_VIGENCIA) VALUES('11','Grupo','2020-01-01'),('1122','Subgrupo','2020-01-01'),('112233445','Servico','2020-01-01');
+                INSERT INTO NCM_APLICAVEL(NCMA_ID,NCMA_NCM_CD,NCMA_CLTR_ID,NCMA_INICIO_VIGENCIA,NCMA_FIM_VIGENCIA) VALUES(1,'12',100,'2026-01-01','2026-12-31'),(2,'88',100,'2024-01-01','2024-12-31');
+                INSERT INTO EXCECAO_NCM_APLICAVEL(ENCM_ID,ENCM_NCM_CD,ENCM_NCMA_ID,ENCM_INICIO_VIGENCIA,ENCM_FIM_VIGENCIA) VALUES(1,'1234',1,'2026-01-01','2026-12-31'),(2,'88',2,'2026-01-01','2026-12-31');
+                INSERT INTO NBS_APLICAVEL(NBSA_ID,NBSA_NBS_CD,NBSA_CLTR_ID,NBSA_INICIO_VIGENCIA,NBSA_FIM_VIGENCIA) VALUES(1,'11',100,'2026-01-01','2026-12-31');
+                INSERT INTO EXCECAO_NBS_APLICAVEL(ENBS_ID,ENBS_NBS_CD,ENBS_NBSA_ID,ENBS_INICIO_VIGENCIA,ENBS_FIM_VIGENCIA) VALUES(1,'1122',1,'2026-01-01','2026-12-31');
+                INSERT INTO ALIQUOTA_AD_VALOREM(AADV_ID,AADV_VALOR,AADV_TBTO_ID,AADV_CLTR_ID,AADV_INICIO_VIGENCIA,AADV_FIM_VIGENCIA) VALUES(1,2,1,NULL,'2026-01-01','2026-12-31'),(2,0,1,NULL,'2026-01-01','2026-12-31'),(3,3.5,2,100,'2026-01-01','2026-12-31'),(4,4,1,100,'2026-01-01','2026-12-31');
+                INSERT INTO ALIQUOTA_AD_VALOREM_PRODUTO(AAVP_ID,AAVP_NCM_CD,AAVP_AADV_ID,AAVP_INICIO_VIGENCIA,AAVP_FIM_VIGENCIA) VALUES(1,'12',1,'2026-01-01','2026-12-31'),(2,'1234',2,'2026-01-01','2026-12-31');
+                INSERT INTO EXCECAO_AD_VALOREM_PRODUTO(EAVP_ID,EAVP_NCM_CD,EAVP_AAVP_ID,EAVP_INICIO_VIGENCIA,EAVP_FIM_VIGENCIA) VALUES(1,'123456',2,'2026-06-01','2026-06-30');
+                INSERT INTO UNIDADE_MEDIDA(UNMD_ID,UNMD_SIGLA,UNMD_NOME,UNMD_DESCRICAO,UNMD_INICIO_VIGENCIA) VALUES(1,'kg','Quilograma','Quilograma','2020-01-01');
+                INSERT INTO ALIQUOTA_AD_REM(AARE_ID,AARE_VALOR,AARE_UNMD_ID,AARE_TBTO_ID,AARE_INICIO_VIGENCIA) VALUES(1,1.25,1,1,'2020-01-01'),(2,0,1,1,'2020-01-01');
+                INSERT INTO ALIQUOTA_AD_REM_PRODUTO(AARP_ID,AARP_NCM_CD,AARP_AARE_ID,AARP_INICIO_VIGENCIA,AARP_FIM_VIGENCIA) VALUES(1,'12',1,'2026-01-01','2026-12-31'),(2,'1234',2,'2026-01-01','2026-12-31');
+                INSERT INTO EXCECAO_AD_REM_PRODUTO(EARP_ID,EARP_NCM_CD,EARP_AARP_ID,EARP_INICIO_VIGENCIA,EARP_FIM_VIGENCIA) VALUES(1,'123456',2,'2026-06-01','2026-06-30');
+                INSERT INTO ALIQUOTA_AD_VALOREM_SERVICO(AAVS_ID,AAVS_NBS_CD,AAVS_AADV_ID,AAVS_INICIO_VIGENCIA,AAVS_FIM_VIGENCIA) VALUES(1,'11',4,'2026-01-01','2026-12-31');
+                INSERT INTO EXCECAO_AD_VALOREM_SERVICO(EAVS_ID,EAVS_NBS_CD,EAVS_AAVS_ID,EAVS_INICIO_VIGENCIA,EAVS_FIM_VIGENCIA) VALUES(1,'1122',1,'2026-06-01','2026-06-30');
+                INSERT INTO REDUTOR_COMPRA_GOVERNAMENTAL(RCGO_ID,RCGO_VALOR,RCGO_INICIO_VIGENCIA,RCGO_FIM_VIGENCIA) VALUES(1,0,'2026-01-01','2026-12-31');
+                INSERT INTO TRANSFERENCIA_CBS_ENTE_GOV(TCEG_ID,TCEG_VALOR,TCEG_INICIO_VIGENCIA,TCEG_FIM_VIGENCIA) VALUES(1,0.25,'2026-01-01','2026-12-31');");
             dados = new DadosTributarios(new OfficialDatabase(path));
         }
 
@@ -84,7 +104,7 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Tests
             var vinculo = dados.BuscarTratamentoClassificacao(100, Fim);
             Assert.Equal(200, vinculo.IdTratamento); Assert.False(vinculo.ExigeDesoneracao);
             var tratamento = dados.BuscarTratamento(200);
-            Assert.Equal("BASE_CALCULO * ALIQUOTA", tratamento.ExpressaoTributoCalculado);
+            Assert.Equal("baseCalculo*aliquotaEfetiva", tratamento.ExpressaoTributoCalculado);
             Assert.Null(tratamento.ExpressaoValorDiferimento); Assert.True(tratamento.PossuiReducao);
             Assert.Null(tratamento.FimVigencia); Assert.Null(dados.BuscarTratamento(999));
         }
@@ -93,8 +113,8 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Tests
         public void AliquotasEReducaoDiferenciamAusenciaDeZero()
         {
             // SQLite REAL stores binary64; SQLite 3.55 exposes this text for the stored value.
-            Assert.Equal("8.8123456789012309", dados.BuscarAliquotaReferencia(2, Inicio).Valor.ToString());
-            Assert.Equal(0, dados.BuscarAliquotaReferencia(3, Inicio).Valor.CompareTo(ExactDecimal.Zero));
+            Assert.Equal("8.8123456789012309", dados.BuscarAliquotaReferencia(2, Inicio).ToString());
+            Assert.Equal(0, dados.BuscarAliquotaReferencia(3, Inicio).CompareTo(ExactDecimal.Zero));
             Assert.Null(dados.BuscarAliquotaReferencia(1, Inicio));
             var estadual = dados.BuscarAliquotaPadrao(2, 43, null, Inicio);
             Assert.Equal(1, estadual.IdPadrao); Assert.Equal("ACRESCIMO", estadual.FormaAplicacao);
@@ -104,7 +124,7 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Tests
             var semPadrao = dados.BuscarAliquotaPadrao(2, 35, null, Inicio);
             Assert.NotNull(semPadrao); Assert.NotNull(semPadrao.Referencia); Assert.Null(semPadrao.IdPadrao); Assert.Null(semPadrao.Padrao);
             Assert.Null(dados.BuscarAliquotaPadrao(2, 43, null, Fim.AddDays(1)));
-            Assert.Equal(0, dados.BuscarPercentualReducao(100, 2, Inicio).Valor.CompareTo(ExactDecimal.Zero));
+            Assert.Equal(0, dados.BuscarPercentualReducao(100, 2, Inicio).CompareTo(ExactDecimal.Zero));
             Assert.Null(dados.BuscarPercentualReducao(100, 3, Inicio));
         }
 
@@ -115,13 +135,89 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Tests
             Assert.Throws<InvalidOperationException>(() => dados.BuscarAliquotaReferencia(2, Inicio));
         }
 
+        [Theory]
+        [InlineData("2025-12-31", false)] [InlineData("2026-01-01", true)]
+        [InlineData("2026-12-31", true)] [InlineData("2027-01-01", false)]
+        public void ConsultasComplementaresRespeitamVigencia(string dia, bool vigente)
+        {
+            var data = DateTime.ParseExact(dia, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            Assert.Equal(vigente, dados.BuscarTipoDocumento(55, data) != null);
+            Assert.Equal(vigente, dados.DocumentoVinculadoClassificacao(1, 100, data));
+            Assert.Equal(vigente, dados.TemNcm(100, data));
+            Assert.Equal(vigente, dados.TemNbs(100, data));
+            Assert.Equal(vigente, dados.TemNcmAplicavel("12345678", 100, data));
+            Assert.Equal(vigente, dados.TemNbsAplicavel("112233445", 100, data));
+            Assert.Equal(vigente, dados.BuscarAdValoremNcm("12345678", 1, data) != null);
+            Assert.Equal(vigente, dados.BuscarAdRemNcm("12345678", 1, data) != null);
+            Assert.Equal(vigente, dados.BuscarAdValoremNbs("112233445", 1, 100, data) != null);
+            Assert.Equal(vigente, dados.BuscarAdValoremClassificacao(2, 100, data) != null);
+            Assert.Equal(vigente, dados.BuscarRedutorCompraGovernamental(data) != null);
+            Assert.Equal(vigente, dados.BuscarTransferenciaCbs(data) != null);
+        }
+
+        [Fact]
+        public void DocumentoEAplicabilidadePreservamExcecoes()
+        {
+            var documento = dados.BuscarTipoDocumento(55, Inicio);
+            Assert.Equal(1, documento.Id); Assert.True(documento.PermiteNcmZero); Assert.True(documento.PossuiTratamento);
+            Assert.Null(dados.BuscarTipoDocumento(65, Inicio)); Assert.False(dados.DocumentoVinculadoClassificacao(2, 100, Inicio));
+            Assert.True(dados.TemExcecaoNcm("12345678", 100, Inicio)); Assert.False(dados.TemNcmSemExcecao("12345678", 100, Inicio));
+            Assert.True(dados.TemNcmAplicavel("12999999", 100, Inicio)); Assert.False(dados.TemExcecaoNcm("12999999", 100, Inicio));
+            Assert.False(dados.TemNcmAplicavel("88999999", 100, Inicio)); Assert.True(dados.TemExcecaoNcm("88999999", 100, Inicio));
+            Assert.True(dados.TemExcecaoNbs("112233445", 100, Fim)); Assert.False(dados.TemNbsSemExcecao("112233445", 100, Fim));
+            Assert.False(dados.TemExcecaoNbs("119999999", 100, Fim));
+            Executar("INSERT INTO NCM_APLICAVEL(NCMA_ID,NCMA_NCM_CD,NCMA_CLTR_ID,NCMA_INICIO_VIGENCIA) VALUES(3,'1234',100,'2026-01-01'); INSERT INTO NBS_APLICAVEL(NBSA_ID,NBSA_NBS_CD,NBSA_CLTR_ID,NBSA_INICIO_VIGENCIA) VALUES(2,'1122',100,'2026-01-01')");
+            Assert.True(dados.TemNcmSemExcecao("12345678", 100, Inicio)); Assert.True(dados.TemNbsSemExcecao("112233445", 100, Inicio));
+        }
+
+        [Fact]
+        public void AliquotasRespeitamPrefixosExcecoesEAusencia()
+        {
+            var junho = new DateTime(2026, 6, 15);
+            Assert.Equal(0, dados.BuscarAdValoremNcm("12345678", 1, Inicio).CompareTo(ExactDecimal.Zero));
+            Assert.Equal(0, dados.BuscarAdValoremNcm("12345678", 1, junho).CompareTo(ExactDecimal.Parse("2")));
+            Assert.Equal(0, dados.BuscarAdRemNcm("12345678", 1, Inicio).Valor.CompareTo(ExactDecimal.Zero));
+            var adRem = dados.BuscarAdRemNcm("12345678", 1, junho);
+            Assert.Equal("kg", adRem.Unidade); Assert.Equal(0, adRem.Valor.CompareTo(ExactDecimal.Parse("1.25")));
+            Assert.Null(dados.BuscarAdValoremNcm("12345670", 1, Inicio)); Assert.Null(dados.BuscarAdRemNcm("12345670", 1, Inicio));
+            Assert.Null(dados.BuscarAdValoremNcm("12345678", 2, Inicio));
+            Assert.Equal(0, dados.BuscarAdValoremNbs("112233445", 1, 100, Inicio).CompareTo(ExactDecimal.Parse("4")));
+            Assert.Null(dados.BuscarAdValoremNbs("112233445", 1, 100, junho));
+            Assert.Null(dados.BuscarAdValoremNbs("112233445", 1, 999, Inicio));
+            Assert.Null(dados.BuscarAdValoremNbs("112233440", 1, null, Inicio));
+            Assert.Equal(0, dados.BuscarAdValoremClassificacao(2, 100, Inicio).CompareTo(ExactDecimal.Parse("3.5")));
+            Assert.Null(dados.BuscarAdValoremClassificacao(2, 999, Inicio));
+            Assert.Equal(0, dados.BuscarRedutorCompraGovernamental(Inicio).CompareTo(ExactDecimal.Zero));
+            Assert.Equal(0, dados.BuscarTransferenciaCbs(Fim).CompareTo(ExactDecimal.Parse("0.25")));
+        }
+
+        [Fact]
+        public void ExcecoesDeAliquotaIncluemLimitesEAmbosOsSentidosDePrefixo()
+        {
+            Assert.Equal(0, dados.BuscarAdValoremNcm("12345678", 1, new DateTime(2026, 5, 31)).CompareTo(ExactDecimal.Zero));
+            Assert.Equal(0, dados.BuscarAdValoremNcm("12345678", 1, new DateTime(2026, 6, 1)).CompareTo(ExactDecimal.Parse("2")));
+            Assert.Equal(0, dados.BuscarAdValoremNcm("12345678", 1, new DateTime(2026, 6, 30)).CompareTo(ExactDecimal.Parse("2")));
+            Assert.Equal(0, dados.BuscarAdValoremNcm("12345678", 1, new DateTime(2026, 7, 1)).CompareTo(ExactDecimal.Zero));
+            Assert.Null(dados.BuscarAdValoremNbs("112233445", 1, null, new DateTime(2026, 6, 1)));
+            Assert.NotNull(dados.BuscarAdValoremNbs("112233445", 1, null, new DateTime(2026, 7, 1)));
+            Executar("INSERT INTO EXCECAO_AD_VALOREM_PRODUTO(EAVP_ID,EAVP_NCM_CD,EAVP_AAVP_ID,EAVP_INICIO_VIGENCIA) VALUES(2,'1',2,'2026-01-01')");
+            Assert.Equal(0, dados.BuscarAdValoremNcm("12349999", 1, Inicio).CompareTo(ExactDecimal.Parse("2")));
+        }
+
+        [Fact]
+        public void MultiplasAliquotasDeServicoNaoSaoEscolhidasSilenciosamente()
+        {
+            Executar("INSERT INTO ALIQUOTA_AD_VALOREM_SERVICO(AAVS_ID,AAVS_NBS_CD,AAVS_AADV_ID,AAVS_INICIO_VIGENCIA) VALUES(2,'1122',4,'2026-01-01')");
+            Assert.Throws<InvalidOperationException>(() => dados.BuscarAdValoremNbs("112233445", 1, 100, Inicio));
+        }
+
         private void Executar(string sql)
         {
             int result = sqlite3_open_v2(Encoding.UTF8.GetBytes(path + "\0"), out var db, 6, IntPtr.Zero);
             try
             {
                 Assert.Equal(0, result);
-                int codigo = sqlite3_exec(db, Encoding.UTF8.GetBytes(sql + "\0"), IntPtr.Zero, IntPtr.Zero, out var erro);
+                int codigo = sqlite3_exec(db, Encoding.UTF8.GetBytes("PRAGMA foreign_keys=OFF;" + sql + "\0"), IntPtr.Zero, IntPtr.Zero, out var erro);
                 string mensagem = erro == IntPtr.Zero ? "" : Marshal.PtrToStringUTF8(erro) ?? "";
                 if (erro != IntPtr.Zero) sqlite3_free(erro);
                 Assert.True(codigo == 0, mensagem);

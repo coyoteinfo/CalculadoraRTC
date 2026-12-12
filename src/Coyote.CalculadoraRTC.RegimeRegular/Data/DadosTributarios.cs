@@ -79,11 +79,11 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Data
             return r == null ? null : new TratamentoTributario { Id = Long(r[0]).Value, Descricao = r[1], ExpressaoAliquota = r[2], ExpressaoAliquotaEfetiva = r[3], ExpressaoBaseCalculo = r[4], ExpressaoTributoCalculado = r[5], ExpressaoTributoDevido = r[6], ExpressaoPercentualDiferimento = r[7], ExpressaoValorDiferimento = r[8], IncompativelSuspensao = Bool(r[9]), ExigeDesoneracao = Bool(r[10]), PossuiReducao = Bool(r[11]), PossuiAjuste = Bool(r[12]), PossuiRedutor = Bool(r[13]), PossuiMonofasia = Bool(r[14]), InicioVigencia = DataOpcional(r[15]), FimVigencia = DataOpcional(r[16]) };
         }
 
-        internal ValorTributario BuscarAliquotaReferencia(long tributo, DateTime data)
+        internal ExactDecimal BuscarAliquotaReferencia(long tributo, DateTime data)
         {
             var r = Unica(@"SELECT ALRE_VALOR FROM ALIQUOTA_REFERENCIA WHERE ALRE_TBTO_ID = ?1
                 AND ?2 BETWEEN ALRE_INICIO_VIGENCIA AND COALESCE(ALRE_FIM_VIGENCIA, ?2)", tributo, Data(data));
-            return r == null ? null : new ValorTributario { Valor = Numero(r[0]) };
+            return r == null ? null : Numero(r[0]);
         }
 
         internal AliquotaPadrao BuscarAliquotaPadrao(long tributo, long? uf, long? municipio, DateTime data)
@@ -97,12 +97,118 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Data
             return r == null ? null : new AliquotaPadrao { Referencia = Numero(r[0]), IdPadrao = Long(r[1]), Padrao = Numero(r[2]), FormaAplicacao = r[3] };
         }
 
-        internal ValorTributario BuscarPercentualReducao(long classificacao, long tributo, DateTime data)
+        internal ExactDecimal BuscarPercentualReducao(long classificacao, long tributo, DateTime data)
         {
             var r = Unica(@"SELECT PERE_VALOR FROM PERCENTUAL_REDUCAO WHERE PERE_CLTR_ID = ?1 AND PERE_TBTO_ID = ?2
                 AND ?3 BETWEEN PERE_INICIO_VIGENCIA AND COALESCE(PERE_FIM_VIGENCIA, ?3)", classificacao, tributo, Data(data));
-            return r == null ? null : new ValorTributario { Valor = Numero(r[0]) };
+            return r == null ? null : Numero(r[0]);
         }
+
+        internal TipoDocumentoFiscal BuscarTipoDocumento(int tipo, DateTime data)
+        {
+            var r = Unica(@"SELECT TPDF_ID, TPDF_TIPO, TPDF_SIGLA, TPDF_DESCRICAO, TPDF_B_PERMITE_NCM_ZERO,
+                TPDF_B_POSSUI_TRATAMENTO_CALCULADORA FROM TIPO_DFE WHERE TPDF_TIPO = ?1
+                AND ?2 BETWEEN TPDF_INICIO_VIGENCIA AND COALESCE(TPDF_FIM_VIGENCIA, ?2)", tipo, Data(data));
+            return r == null ? null : new TipoDocumentoFiscal { Id = Long(r[0]).Value, Tipo = Long(r[1]), Sigla = r[2], Descricao = r[3], PermiteNcmZero = Bool(r[4]), PossuiTratamento = Bool(r[5]) };
+        }
+
+        internal bool DocumentoVinculadoClassificacao(long documento, long classificacao, DateTime data)
+        {
+            return Existe(@"SELECT EXISTS(SELECT 1 FROM TIPO_DFE_CLASSIFICACAO WHERE TDCL_TPDF_ID = ?1
+                AND TDCL_CLTR_ID = ?2 AND ?3 BETWEEN TDCL_INICIO_VIGENCIA AND COALESCE(TDCL_FIM_VIGENCIA, ?3))", documento, classificacao, Data(data));
+        }
+
+        internal bool TemNcm(long classificacao, DateTime data) { return TemNomenclatura("NCM", classificacao, data); }
+        internal bool TemNbs(long classificacao, DateTime data) { return TemNomenclatura("NBS", classificacao, data); }
+        internal bool TemNcmAplicavel(string codigo, long classificacao, DateTime data) { return TemAplicavel("NCM", codigo, classificacao, data); }
+        internal bool TemNbsAplicavel(string codigo, long classificacao, DateTime data) { return TemAplicavel("NBS", codigo, classificacao, data); }
+        internal bool TemExcecaoNcm(string codigo, long classificacao, DateTime data) { return TemExcecao("NCM", codigo, classificacao, data); }
+        internal bool TemExcecaoNbs(string codigo, long classificacao, DateTime data) { return TemExcecao("NBS", codigo, classificacao, data); }
+        internal bool TemNcmSemExcecao(string codigo, long classificacao, DateTime data) { return TemSemExcecao("NCM", codigo, classificacao, data); }
+        internal bool TemNbsSemExcecao(string codigo, long classificacao, DateTime data) { return TemSemExcecao("NBS", codigo, classificacao, data); }
+
+        private bool TemNomenclatura(string nome, long classificacao, DateTime data)
+        {
+            string prefixo = nome == "NCM" ? "NCMA" : "NBSA";
+            return Existe("SELECT EXISTS(SELECT 1 FROM " + nome + "_APLICAVEL WHERE " + prefixo + "_CLTR_ID = ?1 AND ?2 BETWEEN " + prefixo + "_INICIO_VIGENCIA AND COALESCE(" + prefixo + "_FIM_VIGENCIA, ?2))", classificacao, Data(data));
+        }
+
+        private bool TemAplicavel(string nome, string codigo, long classificacao, DateTime data)
+        {
+            string p = nome == "NCM" ? "NCMA" : "NBSA";
+            return Existe("SELECT EXISTS(SELECT 1 FROM " + nome + "_APLICAVEL n WHERE n." + p + "_" + nome + "_CD = SUBSTR(?1, 1, LENGTH(n." + p + "_" + nome + "_CD)) AND n." + p + "_CLTR_ID = ?2 AND ?3 BETWEEN n." + p + "_INICIO_VIGENCIA AND COALESCE(n." + p + "_FIM_VIGENCIA, ?3))", codigo, classificacao, Data(data));
+        }
+
+        private bool TemExcecao(string nome, string codigo, long classificacao, DateTime data)
+        {
+            string p = nome == "NCM" ? "NCMA" : "NBSA", e = nome == "NCM" ? "ENCM" : "ENBS";
+            return Existe("SELECT EXISTS(SELECT 1 FROM EXCECAO_" + nome + "_APLICAVEL e JOIN " + nome + "_APLICAVEL n ON e." + e + "_" + p + "_ID = n." + p + "_ID WHERE n." + p + "_" + nome + "_CD = SUBSTR(?1, 1, LENGTH(n." + p + "_" + nome + "_CD)) AND e." + e + "_" + nome + "_CD = SUBSTR(?1, 1, LENGTH(e." + e + "_" + nome + "_CD)) AND n." + p + "_CLTR_ID = ?2 AND ?3 BETWEEN e." + e + "_INICIO_VIGENCIA AND COALESCE(e." + e + "_FIM_VIGENCIA, ?3))", codigo, classificacao, Data(data));
+        }
+
+        private bool TemSemExcecao(string nome, string codigo, long classificacao, DateTime data)
+        {
+            string p = nome == "NCM" ? "NCMA" : "NBSA", e = nome == "NCM" ? "ENCM" : "ENBS";
+            return Existe("SELECT EXISTS(SELECT 1 FROM " + nome + "_APLICAVEL n LEFT JOIN EXCECAO_" + nome + "_APLICAVEL e ON e." + e + "_" + p + "_ID = n." + p + "_ID WHERE n." + p + "_" + nome + "_CD = SUBSTR(?1, 1, LENGTH(n." + p + "_" + nome + "_CD)) AND n." + p + "_CLTR_ID = ?2 AND ?3 BETWEEN n." + p + "_INICIO_VIGENCIA AND COALESCE(n." + p + "_FIM_VIGENCIA, ?3) AND (e." + e + "_ID IS NULL OR ?3 NOT BETWEEN e." + e + "_INICIO_VIGENCIA AND COALESCE(e." + e + "_FIM_VIGENCIA, ?3)))", codigo, classificacao, Data(data));
+        }
+
+        internal ExactDecimal BuscarAdValoremNcm(string ncm, long tributo, DateTime data)
+        {
+            var r = Unica(@"SELECT v.AADV_VALOR FROM ALIQUOTA_AD_VALOREM_PRODUTO a JOIN ALIQUOTA_AD_VALOREM v ON v.AADV_ID = a.AAVP_AADV_ID
+                WHERE EXISTS (SELECT 1 FROM NCM n WHERE n.NCM_CD = ?1) AND a.AAVP_NCM_CD = SUBSTR(?1,1,LENGTH(a.AAVP_NCM_CD))
+                AND v.AADV_TBTO_ID = ?2 AND ?3 BETWEEN a.AAVP_INICIO_VIGENCIA AND COALESCE(a.AAVP_FIM_VIGENCIA,?3)
+                AND NOT EXISTS (SELECT 1 FROM EXCECAO_AD_VALOREM_PRODUTO e WHERE e.EAVP_AAVP_ID = a.AAVP_ID
+                    AND (e.EAVP_NCM_CD = SUBSTR(?1,1,LENGTH(e.EAVP_NCM_CD)) OR e.EAVP_NCM_CD = SUBSTR(a.AAVP_NCM_CD,1,LENGTH(e.EAVP_NCM_CD)))
+                    AND ?3 BETWEEN e.EAVP_INICIO_VIGENCIA AND COALESCE(e.EAVP_FIM_VIGENCIA,?3))
+                ORDER BY LENGTH(a.AAVP_NCM_CD) DESC LIMIT 1", ncm, tributo, Data(data));
+            return r == null ? null : Numero(r[0]);
+        }
+
+        internal AliquotaAdRem BuscarAdRemNcm(string ncm, long tributo, DateTime data)
+        {
+            var r = Unica(@"SELECT v.AARE_VALOR, u.UNMD_SIGLA FROM ALIQUOTA_AD_REM_PRODUTO a JOIN ALIQUOTA_AD_REM v ON v.AARE_ID = a.AARP_AARE_ID
+                JOIN UNIDADE_MEDIDA u ON u.UNMD_ID = v.AARE_UNMD_ID
+                WHERE EXISTS (SELECT 1 FROM NCM n WHERE n.NCM_CD = ?1) AND a.AARP_NCM_CD = SUBSTR(?1,1,LENGTH(a.AARP_NCM_CD))
+                AND v.AARE_TBTO_ID = ?2 AND ?3 BETWEEN a.AARP_INICIO_VIGENCIA AND COALESCE(a.AARP_FIM_VIGENCIA,?3)
+                AND NOT EXISTS (SELECT 1 FROM EXCECAO_AD_REM_PRODUTO e WHERE e.EARP_AARP_ID = a.AARP_ID
+                    AND (e.EARP_NCM_CD = SUBSTR(?1,1,LENGTH(e.EARP_NCM_CD)) OR e.EARP_NCM_CD = SUBSTR(a.AARP_NCM_CD,1,LENGTH(e.EARP_NCM_CD)))
+                    AND ?3 BETWEEN e.EARP_INICIO_VIGENCIA AND COALESCE(e.EARP_FIM_VIGENCIA,?3))
+                ORDER BY LENGTH(a.AARP_NCM_CD) DESC LIMIT 1", ncm, tributo, Data(data));
+            return r == null ? null : new AliquotaAdRem { Valor = Numero(r[0]), Unidade = r[1] };
+        }
+
+        internal ExactDecimal BuscarAdValoremNbs(string nbs, long tributo, long? classificacao, DateTime data)
+        {
+            var r = Unica(@"SELECT v.AADV_VALOR FROM ALIQUOTA_AD_VALOREM_SERVICO a JOIN ALIQUOTA_AD_VALOREM v ON v.AADV_ID = a.AAVS_AADV_ID
+                WHERE EXISTS (SELECT 1 FROM NBS n WHERE n.NBS_CD = ?1) AND a.AAVS_NBS_CD = SUBSTR(?1,1,LENGTH(a.AAVS_NBS_CD))
+                AND v.AADV_TBTO_ID = ?2 AND (?3 IS NULL OR v.AADV_CLTR_ID = ?3)
+                AND ?4 BETWEEN a.AAVS_INICIO_VIGENCIA AND COALESCE(a.AAVS_FIM_VIGENCIA,?4)
+                AND NOT EXISTS (SELECT 1 FROM EXCECAO_AD_VALOREM_SERVICO e WHERE e.EAVS_AAVS_ID = a.AAVS_ID
+                    AND (e.EAVS_NBS_CD = SUBSTR(?1,1,LENGTH(e.EAVS_NBS_CD)) OR e.EAVS_NBS_CD = SUBSTR(a.AAVS_NBS_CD,1,LENGTH(e.EAVS_NBS_CD)))
+                    AND ?4 BETWEEN e.EAVS_INICIO_VIGENCIA AND COALESCE(e.EAVS_FIM_VIGENCIA,?4))
+                ORDER BY LENGTH(a.AAVS_NBS_CD) DESC", nbs, tributo, classificacao, Data(data));
+            return r == null ? null : Numero(r[0]);
+        }
+
+        internal ExactDecimal BuscarAdValoremClassificacao(long tributo, long classificacao, DateTime data)
+        {
+            var r = Unica(@"SELECT AADV_VALOR FROM ALIQUOTA_AD_VALOREM WHERE AADV_TBTO_ID = ?1 AND AADV_CLTR_ID = ?2
+                AND ?3 BETWEEN AADV_INICIO_VIGENCIA AND COALESCE(AADV_FIM_VIGENCIA,?3)", tributo, classificacao, Data(data));
+            return r == null ? null : Numero(r[0]);
+        }
+
+        internal ExactDecimal BuscarRedutorCompraGovernamental(DateTime data)
+        {
+            var r = Unica(@"SELECT RCGO_VALOR FROM REDUTOR_COMPRA_GOVERNAMENTAL WHERE ?1 BETWEEN RCGO_INICIO_VIGENCIA AND COALESCE(RCGO_FIM_VIGENCIA,?1)", Data(data));
+            return r == null ? null : Numero(r[0]);
+        }
+
+        internal ExactDecimal BuscarTransferenciaCbs(DateTime data)
+        {
+            var r = Unica(@"SELECT TCEG_VALOR FROM TRANSFERENCIA_CBS_ENTE_GOV WHERE ?1 BETWEEN TCEG_INICIO_VIGENCIA AND COALESCE(TCEG_FIM_VIGENCIA,?1)", Data(data));
+            return r == null ? null : Numero(r[0]);
+        }
+
+        private bool Existe(string sql, params object[] parametros) { return Unica(sql, parametros)[0] == "1"; }
 
         private string[] Unica(string sql, params object[] parametros)
         {
