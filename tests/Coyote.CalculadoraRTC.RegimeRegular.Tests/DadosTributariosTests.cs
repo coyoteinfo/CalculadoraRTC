@@ -250,6 +250,31 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Tests
                 () => service.AplicarCompraGovernamental(cbs, estadual, municipal, ente, Fim.AddDays(1), dados));
         }
 
+        [Fact]
+        public void CalculaMonofasiaComIndicadoresEExpressoesLidosDoSqlite()
+        {
+            Executar(@"UPDATE SITUACAO_TRIBUTARIA SET SITR_IND_GIBSCBS = 0, SITR_IND_GIBSCBSMONO = 1 WHERE SITR_ID = 10;
+                UPDATE CLASSIFICACAO_TRIBUTARIA SET CLTR_TIPO_ALIQUOTA = 'Uniforme setorial',
+                    CLTR_IND_GMONOPADRAO = 1 WHERE CLTR_ID = 100;
+                UPDATE TRATAMENTO_TRIBUTARIO SET TRTR_IN_POSSUI_MONOFASIA = 1,
+                    TRTR_EXPRESSAO_ALIQUOTA = 'aliquotaAdRemPrincipal',
+                    TRTR_EXPRESSAO_ALIQUOTA_EFETIVA = '',
+                    TRTR_EXPRESSAO_BASE_CALCULO = 'quantidade',
+                    TRTR_EXPRESSAO_TRIBUTO_CALCULADO = 'quantidade*aliquotaAdRemPrincipal',
+                    TRTR_EXPRESSAO_TRIBUTO_DEVIDO = '' WHERE TRTR_ID = 200;");
+            var service = new CalculoMonofasiaService();
+            var item = new ItemOperacao { Quantidade = 10m };
+            var tratamento = dados.BuscarTratamento(200);
+            var classificacao = dados.BuscarClassificacao("000001", 2, Inicio);
+            var situacao = dados.BuscarCst("000", 2, Inicio);
+            var cbs = service.Calcular(Tributo.Cbs, item, tratamento, classificacao, situacao);
+            var ibs = service.Calcular(Tributo.IbsEstadual, item, tratamento, classificacao, situacao);
+            var resultado = service.Consolidar(cbs, ibs, null!);
+
+            Assert.Equal(7.92m, resultado.TotalCbs);
+            Assert.Equal(7.92m, resultado.TotalIbs);
+        }
+
         private void Executar(string sql)
         {
             int result = sqlite3_open_v2(Encoding.UTF8.GetBytes(path + "\0"), out var db, 6, IntPtr.Zero);

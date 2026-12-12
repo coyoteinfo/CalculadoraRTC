@@ -11,6 +11,7 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Models.Output
         public ResultadoTributo IbsEstadual { get; set; }
         public ResultadoTributo IbsMunicipal { get; set; }
         public ResultadoImpostoSeletivo ImpostoSeletivo { get; set; }
+        public ResultadoMonofasia Monofasia { get; set; }
         public List<ErroCalculo> Erros { get; set; } = new List<ErroCalculo>();
     }
 }
