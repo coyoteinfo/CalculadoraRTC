@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Coyote.CalculadoraRTC.Core.Numerics;
 using Coyote.CalculadoraRTC.RegimeRegular.Data;
 using Coyote.CalculadoraRTC.RegimeRegular.Models.Input;
@@ -42,11 +41,11 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Services
 
             var variaveis = new Dictionary<string, ExactDecimal>(StringComparer.Ordinal)
             {
-                { "quantidade", Converter(imposto.Quantidade) ?? ExactDecimal.Zero },
+                { "quantidade", ConversaoDecimal.ParaExato(imposto.Quantidade) ?? ExactDecimal.Zero },
                 { "aliquota", ExactDecimal.Zero },
                 { "aliquotaEfetiva", ExactDecimal.Zero },
-                { "baseCalculoInformada", Converter(imposto.BaseCalculo) ?? ExactDecimal.Zero },
-                { "impostoSeletivoInformado", Converter(imposto.ImpostoInformado) ?? ExactDecimal.Zero },
+                { "baseCalculoInformada", ConversaoDecimal.ParaExato(imposto.BaseCalculo) ?? ExactDecimal.Zero },
+                { "impostoSeletivoInformado", ConversaoDecimal.ParaExato(imposto.ImpostoInformado) ?? ExactDecimal.Zero },
                 { "impostoSeletivoCalculado", ExactDecimal.Zero },
                 { "percentualReducao", ExactDecimal.Zero },
                 { "aliquotaPadraoOuReferencia", ExactDecimal.Zero },
@@ -77,43 +76,14 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Services
             {
                 Cst = imposto.Cst,
                 ClassificacaoTributaria = imposto.ClassificacaoTributaria,
-                BaseCalculo = Converter(baseCalculo),
-                AliquotaAdValorem = Converter(aliquotaPublicada),
-                AliquotaAdRem = Converter(aliquotaEspecifica),
+                BaseCalculo = ConversaoDecimal.ParaDecimal(baseCalculo),
+                AliquotaAdValorem = ConversaoDecimal.ParaDecimal(aliquotaPublicada),
+                AliquotaAdRem = ConversaoDecimal.ParaDecimal(aliquotaEspecifica),
                 Quantidade = imposto.Quantidade,
                 Unidade = imposto.Unidade,
-                Valor = Converter(tributoDevido)
+                Valor = ConversaoDecimal.ParaDecimal(tributoDevido)
             };
         }
 
-        private static ExactDecimal Converter(decimal? valor)
-        {
-            if (!valor.HasValue)
-            {
-                return null;
-            }
-
-            return ExactDecimal.Parse(valor.Value.ToString(CultureInfo.InvariantCulture));
-        }
-
-        private static decimal? Converter(ExactDecimal valor)
-        {
-            if (valor == null)
-            {
-                return null;
-            }
-
-            decimal resultado = decimal.Parse(
-                valor.ToString(),
-                NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
-                CultureInfo.InvariantCulture);
-
-            if (ExactDecimal.Parse(resultado.ToString(CultureInfo.InvariantCulture)).CompareTo(valor) != 0)
-            {
-                throw new OverflowException("O resultado nao pode ser representado exatamente como decimal.");
-            }
-
-            return resultado;
-        }
     }
 }
