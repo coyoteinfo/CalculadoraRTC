@@ -4,6 +4,9 @@ using System.Text;
 using Coyote.CalculadoraRTC.Core.Data;
 using Coyote.CalculadoraRTC.Core.Numerics;
 using Coyote.CalculadoraRTC.RegimeRegular.Data;
+using Coyote.CalculadoraRTC.RegimeRegular.Enums;
+using Coyote.CalculadoraRTC.RegimeRegular.Models.Input;
+using Coyote.CalculadoraRTC.RegimeRegular.Services;
 
 namespace Coyote.CalculadoraRTC.RegimeRegular.Tests
 {
@@ -209,6 +212,42 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Tests
         {
             Executar("INSERT INTO ALIQUOTA_AD_VALOREM_SERVICO(AAVS_ID,AAVS_NBS_CD,AAVS_AADV_ID,AAVS_INICIO_VIGENCIA) VALUES(2,'1122',4,'2026-01-01')");
             Assert.Throws<InvalidOperationException>(() => dados.BuscarAdValoremNbs("112233445", 1, 100, Inicio));
+        }
+
+        [Fact]
+        public void CalculaCompraConsultandoRedutorETransferenciaNoSqlite()
+        {
+            var service = new CalculoCbsIbsService();
+            var item = new ItemOperacao { BaseCalculo = 200m };
+            var tratamento = new TratamentoTributario
+            {
+                ExpressaoAliquota = "aliquota",
+                ExpressaoAliquotaEfetiva = "aliquota*(1-pRedutorCompraGov/100)",
+                ExpressaoBaseCalculo = "baseCalculoInformada",
+                ExpressaoTributoCalculado = "baseCalculo*aliquotaEfetiva",
+                ExpressaoTributoDevido = "tributoCalculado"
+            };
+            var classificacao = new ClassificacaoTributaria();
+            var situacao = new SituacaoTributaria { IbsCbs = true };
+            var ente = TipoEnteGovernamental.Estado;
+            var cbs = service.CalcularCompraGovernamental(
+                Tributo.Cbs,
+                item, tratamento, classificacao, situacao, ExactDecimal.Parse("8.4"), null!, null!, ente, Inicio, dados);
+            var estadual = service.CalcularCompraGovernamental(
+                Tributo.IbsEstadual,
+                item, tratamento, classificacao, situacao, ExactDecimal.Parse("0.1"), null!, null!, ente, Inicio, dados);
+            var municipal = service.CalcularCompraGovernamental(
+                Tributo.IbsMunicipal,
+                item, tratamento, classificacao, situacao, ExactDecimal.Parse("0.2"), null!, null!, ente, Inicio, dados);
+
+            service.AplicarCompraGovernamental(cbs, estadual, municipal, ente, Inicio, dados);
+
+            Assert.Equal(8.4m, cbs.AliquotaEfetiva);
+            Assert.Equal(16.8m, cbs.Valor);
+            Assert.Equal(0.2m, estadual.Valor);
+            Assert.Equal(0.4m, municipal.Valor);
+            Assert.Throws<InvalidOperationException>(
+                () => service.AplicarCompraGovernamental(cbs, estadual, municipal, ente, Fim.AddDays(1), dados));
         }
 
         private void Executar(string sql)

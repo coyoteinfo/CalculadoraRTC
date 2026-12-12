@@ -1,3 +1,5 @@
+using Coyote.CalculadoraRTC.Core.Numerics;
+
 namespace Coyote.CalculadoraRTC.RegimeRegular.Models.Output
 {
     public class ResultadoTributo
@@ -9,5 +11,9 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Models.Output
         public decimal? PercentualDiferimento { get; set; }
         public decimal? ValorDiferimento { get; set; }
         public decimal? Valor { get; set; }
+        public ResultadoTributacaoRegular TributacaoRegular { get; set; }
+        public ResultadoCompraGovernamental CompraGovernamental { get; set; }
+
+        internal ExactDecimal AliquotaEfetivaInterna { get; set; }
     }
 }

@@ -190,7 +190,7 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Tests
                 () => Calcular(Tributo.Cbs, CriarItem(1m), tratamento, "1"));
             tratamento.PossuiAjuste = false;
             tratamento.ExigeDesoneracao = true;
-            Assert.Throws<NotSupportedException>(
+            Assert.Throws<ArgumentException>(
                 () => Calcular(Tributo.Cbs, CriarItem(1m), tratamento, "1"));
             tratamento.ExigeDesoneracao = false;
             tratamento.ExpressaoTributoCalculado = "1+";

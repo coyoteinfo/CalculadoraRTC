@@ -20,7 +20,8 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Services
             ExactDecimal aliquotaAplicavel,
             ExactDecimal percentualReducao,
             ExactDecimal redutorGovernamental,
-            ExactDecimal impostoSeletivoCalculado)
+            ExactDecimal impostoSeletivoCalculado,
+            TipoEnteGovernamental? enteGovernamental = null)
         {
             if (item == null)
             {
@@ -48,13 +49,17 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Services
             }
 
             if (tratamento.PossuiAjuste == true || tratamento.PossuiRedutor == true
-                || tratamento.PossuiMonofasia == true || tratamento.ExigeDesoneracao == true
+                || tratamento.PossuiMonofasia == true
                 || classificacao.MonofasiaPadrao == true || classificacao.MonofasiaRetencao == true
                 || classificacao.MonofasiaRetida == true || classificacao.MonofasiaDiferimento == true
-                || item.TributacaoRegular != null
                 || classificacao.TipoAliquota == "Alíquotas Combinadas (Ad Valorem e Ad Rem)")
             {
                 throw new NotSupportedException("Tratamento tributario ainda nao suportado.");
+            }
+
+            if (tratamento.ExigeDesoneracao == true && item.TributacaoRegular == null)
+            {
+                throw new ArgumentException("A tributacao regular e obrigatoria neste tratamento.", "item");
             }
 
             if (string.IsNullOrWhiteSpace(tratamento.ExpressaoBaseCalculo)
@@ -162,7 +167,7 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Services
 
             bool temGrupoReducao = classificacao.Reducao == true && reducao != null && aliquotaEfetiva != null;
 
-            return new ResultadoTributo
+            var resultado = new ResultadoTributo
             {
                 BaseCalculo = ConversaoDecimal.ParaDecimal(baseCalculo),
                 Aliquota = ConversaoDecimal.ParaDecimal(TaxMath.FractionToPercent(resultadoAliquota)),
@@ -172,8 +177,242 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Services
                     : null,
                 PercentualDiferimento = ConversaoDecimal.ParaDecimal(TaxMath.FractionToPercent(percentualDiferimento)),
                 ValorDiferimento = ConversaoDecimal.ParaDecimal(valorDiferimento),
-                Valor = ConversaoDecimal.ParaDecimal(tributoDevido)
+                Valor = ConversaoDecimal.ParaDecimal(tributoDevido),
+                AliquotaEfetivaInterna = TaxMath.FractionToPercent(aliquotaEfetiva)
             };
+
+            if (enteGovernamental.HasValue)
+            {
+                resultado.CompraGovernamental = new ResultadoCompraGovernamental
+                {
+                    Aliquota = ConversaoDecimal.ParaDecimal(resultado.AliquotaEfetivaInterna),
+                    Valor = ConversaoDecimal.ParaDecimal(tributoDevido)
+                };
+            }
+
+            if (item.TributacaoRegular != null)
+            {
+                ExactDecimal aliquotaRegular = resultadoAliquota ?? ExactDecimal.Zero;
+
+                if (tratamento.PossuiReducao == true && reducao != null)
+                {
+                    aliquotaRegular = aliquotaRegular.Multiply(ExactDecimal.One.Subtract(reducao));
+                }
+
+                aliquotaRegular = PublicarFracao(aliquotaRegular);
+                ExactDecimal valorRegular = TaxMath.RoundFiscalValue(baseCalculo.Multiply(aliquotaRegular));
+                resultado.TributacaoRegular = new ResultadoTributacaoRegular
+                {
+                    Cst = item.TributacaoRegular.Cst,
+                    ClassificacaoTributaria = item.TributacaoRegular.ClassificacaoTributaria,
+                    BaseCalculo = ConversaoDecimal.ParaDecimal(baseCalculo),
+                    AliquotaEfetiva = ConversaoDecimal.ParaDecimal(TaxMath.FractionToPercent(aliquotaRegular)),
+                    Valor = ConversaoDecimal.ParaDecimal(valorRegular)
+                };
+                resultado.Aliquota = 0m;
+                resultado.Valor = 0m;
+
+                if (!enteGovernamental.HasValue)
+                {
+                    resultado.PercentualReducao = null;
+                    resultado.AliquotaEfetiva = null;
+                }
+            }
+
+            return resultado;
+        }
+
+        internal ResultadoTributo CalcularCompraGovernamental(
+            Tributo tributo,
+            ItemOperacao item,
+            TratamentoTributario tratamento,
+            ClassificacaoTributaria classificacao,
+            SituacaoTributaria situacao,
+            ExactDecimal aliquotaAplicavel,
+            ExactDecimal percentualReducao,
+            ExactDecimal impostoSeletivoCalculado,
+            TipoEnteGovernamental ente,
+            DateTime data,
+            DadosTributarios dados)
+        {
+            if (dados == null)
+            {
+                throw new ArgumentNullException("dados");
+            }
+
+            ExactDecimal redutor = dados.BuscarRedutorCompraGovernamental(data);
+
+            if (redutor == null)
+            {
+                throw new InvalidOperationException("Redutor de compra governamental nao encontrado.");
+            }
+
+            return Calcular(
+                tributo,
+                item,
+                tratamento,
+                classificacao,
+                situacao,
+                aliquotaAplicavel,
+                percentualReducao,
+                redutor,
+                impostoSeletivoCalculado,
+                ente);
+        }
+
+        internal void AplicarCompraGovernamental(
+            ResultadoTributo cbs,
+            ResultadoTributo ibsEstadual,
+            ResultadoTributo ibsMunicipal,
+            TipoEnteGovernamental ente,
+            DateTime data,
+            DadosTributarios dados)
+        {
+            if (dados == null)
+            {
+                throw new ArgumentNullException("dados");
+            }
+
+            ExactDecimal transferencia = dados.BuscarTransferenciaCbs(data);
+
+            if (transferencia == null)
+            {
+                throw new InvalidOperationException("Percentual de transferencia de CBS nao encontrado.");
+            }
+
+            AplicarCompraGovernamental(cbs, ibsEstadual, ibsMunicipal, ente, data, transferencia);
+        }
+
+        internal void AplicarCompraGovernamental(
+            ResultadoTributo cbs,
+            ResultadoTributo ibsEstadual,
+            ResultadoTributo ibsMunicipal,
+            TipoEnteGovernamental ente,
+            DateTime data,
+            ExactDecimal transferencia)
+        {
+            if (cbs == null || ibsEstadual == null || ibsMunicipal == null
+                || cbs.CompraGovernamental == null || ibsEstadual.CompraGovernamental == null
+                || ibsMunicipal.CompraGovernamental == null)
+            {
+                throw new InvalidOperationException("Os tres tributos devem possuir compra governamental.");
+            }
+
+            if (transferencia == null)
+            {
+                throw new ArgumentNullException("transferencia");
+            }
+
+            if (!Enum.IsDefined(typeof(TipoEnteGovernamental), ente))
+            {
+                throw new ArgumentOutOfRangeException("ente");
+            }
+
+            ExactDecimal baseCalculo = ConversaoDecimal.ParaExato(cbs.BaseCalculo);
+            ExactDecimal aliquotaCbs = cbs.AliquotaEfetivaInterna;
+            ExactDecimal aliquotaEstadual = ibsEstadual.AliquotaEfetivaInterna;
+            ExactDecimal aliquotaMunicipal = ibsMunicipal.AliquotaEfetivaInterna;
+
+            if (baseCalculo == null || aliquotaCbs == null || aliquotaEstadual == null || aliquotaMunicipal == null)
+            {
+                throw new InvalidOperationException("Base e aliquotas efetivas sao obrigatorias.");
+            }
+
+            ExactDecimal valorCbs = ConversaoDecimal.ParaExato(cbs.CompraGovernamental.Valor);
+            ExactDecimal valorEstadual = ConversaoDecimal.ParaExato(ibsEstadual.CompraGovernamental.Valor);
+            ExactDecimal valorMunicipal = ConversaoDecimal.ParaExato(ibsMunicipal.CompraGovernamental.Valor);
+
+            if (data.Date >= new DateTime(2027, 1, 1))
+            {
+                ExactDecimal soma = aliquotaCbs.Add(aliquotaEstadual).Add(aliquotaMunicipal);
+
+                if (ente == TipoEnteGovernamental.Uniao)
+                {
+                    aliquotaCbs = soma;
+                    aliquotaEstadual = ExactDecimal.Zero;
+                    aliquotaMunicipal = ExactDecimal.Zero;
+                }
+                else
+                {
+                    ExactDecimal parcelaTransferida = aliquotaCbs.Multiply(TaxMath.PercentToFraction(transferencia));
+                    aliquotaCbs = TaxMath.RoundPublishedRate(aliquotaCbs.Subtract(parcelaTransferida));
+                    ExactDecimal aliquotaRecebedora = soma.Subtract(aliquotaCbs);
+                    bool estado = ente == TipoEnteGovernamental.Estado || ente == TipoEnteGovernamental.DistritoFederal;
+                    aliquotaEstadual = estado ? aliquotaRecebedora : ExactDecimal.Zero;
+                    aliquotaMunicipal = estado ? ExactDecimal.Zero : aliquotaRecebedora;
+                }
+
+                valorCbs = ValorPelaAliquota(baseCalculo, aliquotaCbs);
+                valorEstadual = ValorPelaAliquota(baseCalculo, aliquotaEstadual);
+                valorMunicipal = ValorPelaAliquota(baseCalculo, aliquotaMunicipal);
+            }
+
+            AplicarImpactoCompra(cbs, aliquotaCbs, valorCbs, baseCalculo);
+            AplicarImpactoCompra(ibsEstadual, aliquotaEstadual, valorEstadual, baseCalculo);
+            AplicarImpactoCompra(ibsMunicipal, aliquotaMunicipal, valorMunicipal, baseCalculo);
+
+            if (cbs.TributacaoRegular != null || ibsEstadual.TributacaoRegular != null
+                || ibsMunicipal.TributacaoRegular != null)
+            {
+                ZerarCompra(cbs.CompraGovernamental);
+                ZerarCompra(ibsEstadual.CompraGovernamental);
+                ZerarCompra(ibsMunicipal.CompraGovernamental);
+            }
+        }
+
+        private static void AplicarImpactoCompra(
+            ResultadoTributo tributo,
+            ExactDecimal aliquota,
+            ExactDecimal valor,
+            ExactDecimal baseCalculo)
+        {
+            if (tributo.PercentualReducao == null)
+            {
+                tributo.PercentualReducao = 0m;
+            }
+
+            if (tributo.TributacaoRegular != null)
+            {
+                tributo.PercentualReducao = 0m;
+                tributo.AliquotaEfetiva = 0m;
+                tributo.Valor = 0m;
+                tributo.TributacaoRegular.AliquotaEfetiva = ConversaoDecimal.ParaDecimal(aliquota);
+                tributo.TributacaoRegular.Valor = ConversaoDecimal.ParaDecimal(valor);
+                return;
+            }
+
+            tributo.AliquotaEfetiva = ConversaoDecimal.ParaDecimal(aliquota);
+
+            if (!tributo.PercentualDiferimento.HasValue)
+            {
+                tributo.Valor = ConversaoDecimal.ParaDecimal(valor);
+                return;
+            }
+
+            ExactDecimal tributoExato = baseCalculo.Multiply(TaxMath.PercentToFraction(aliquota));
+            ExactDecimal bruto = TaxMath.RoundFiscalValue(tributoExato);
+            ExactDecimal percentual = ConversaoDecimal.ParaExato(tributo.PercentualDiferimento);
+            ExactDecimal diferimento = TaxMath.RoundFiscalValue(tributoExato.Multiply(TaxMath.PercentToFraction(percentual)));
+            ExactDecimal devido = bruto.Subtract(diferimento);
+
+            if (devido.CompareTo(ExactDecimal.Zero) < 0)
+            {
+                devido = ExactDecimal.Zero;
+            }
+
+            tributo.ValorDiferimento = ConversaoDecimal.ParaDecimal(diferimento);
+            tributo.Valor = ConversaoDecimal.ParaDecimal(devido);
+        }
+
+        private static ExactDecimal ValorPelaAliquota(ExactDecimal baseCalculo, ExactDecimal aliquota)
+        {
+            return TaxMath.RoundFiscalValue(baseCalculo.Multiply(TaxMath.PercentToFraction(aliquota)));
+        }
+
+        private static void ZerarCompra(ResultadoCompraGovernamental compra)
+        {
+            compra.Aliquota = 0m;
+            compra.Valor = 0m;
         }
 
         private static ExactDecimal PublicarFracao(ExactDecimal fracao)
