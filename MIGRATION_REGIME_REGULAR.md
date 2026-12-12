@@ -60,6 +60,16 @@ Migrados os 44 arquivos ROC (incluindo os três já iniciados na RR-04), os cinc
 
 **Correção posterior da RR-05:** restaurado o comportamento da referência Java nos merges. Quando ambos os grupos estão presentes, `requireNonNullElse(g1.get..., requireNonNull(g2.get...))` avalia o segundo argumento antecipadamente: o campo de `g2` deve ser não nulo, mesmo quando o de `g1` está preenchido. As quatro combinações foram testadas para `Quantidade`, `AliquotaAdRem` e `PercentualDiferimento`. A exceção C# é `ArgumentNullException`, correspondente à falha `NullPointerException` do Java.
 
+## RR-06 — serialização e validações
+
+`Serialization/CalculadoraJson.cs` configura Newtonsoft.Json 13.0.3 (assets locais `net45` e `netstandard2.0`) e os conversores/metadata em `Serialization/`. O mapeamento ROC registra formatos de 94 campos e ordem de 39 tipos conforme as anotações da referência fixada. O teste `SerializacaoTests.cs` usa os nove vetores oficiais de quantidade, cenários de datas Java, um JSON oficial de `src/test/resources/roc` e verifica JSON textual, nulos, CST, classificação, enums e regras fiscais. Nenhuma comparação foi executada com o Java; a equivalência permanece pendente.
+
+Limitações: o leitor Newtonsoft usa `System.Decimal` para tokens numéricos fracionários. A leitura rejeita explicitamente números cuja precisão ou escala seria perdida; entradas numéricas textuais podem carregar `ExactDecimal` de precisão arbitrária, mas isso difere do Java para números JSON extensos. `DateTimeOffset` tem precisão de 100 ns e suporta offset até ±14h, enquanto Java suporta nanossegundos e offsets até ±18h. Serialização de datas programáticas e mensagens de erro em casos extremos ainda requerem comparação. A representação Jackson integral de todos os enums, coerções e membros privados também não foi comprovada.
+
+`ValidacaoContratosEntrada` foi revisada para os campos e restrições já migrados; ainda retorna caminhos e nomes de restrição, não as mensagens interpoladas do Bean Validation nem erros completos com códigos. A equivalência de caminhos/códigos/mensagens e localização permanece pendente. Os testes de integração Spring dos deserializadores não foram migrados porque dependem de infraestrutura fora do escopo.
+
+Verificação local: build Release aprovado para `net45` e `netstandard2.0`; regressão `RegimeRegular.Tests` com 162 aprovados e nenhuma falha. A execução dos testes usou o asset `netstandard2.0` em .NET 10; o runtime Framework 4.5 não foi exercitado nesta etapa.
+
 ## Checklist por arquivo
 
 A coluna **imports internos** auxilia a ordenar tarefas; caminhos `—` do grupo 11 são exclusões intencionais, não implementações faltantes autorizadas.
@@ -181,7 +191,7 @@ A coluna **imports internos** auxilia a ordenar tarefas; caminhos `—` do grupo
 | [ ] Parcial | `api/model/roc/TributosDomain.java` | class TributosDomain | `RegimeRegular/Api/Model/Roc/TributosDomain.cs` | SerializationVisibility |
 | [ ] Parcial | `api/model/roc/TributosTotaisDomain.java` | class TributosTotaisDomain | `RegimeRegular/Api/Model/Roc/TributosTotaisDomain.cs` | SerializationVisibility |
 | [ ] Parcial | `api/model/roc/ValoresTotaisDomain.java` | class ValoresTotaisDomain | `RegimeRegular/Api/Model/Roc/ValoresTotaisDomain.cs` | SerializationVisibility |
-| [ ] Pendente | `api/model/SerializationVisibility.java` | interface SerializationVisibility | `RegimeRegular/api/model/SerializationVisibility.cs` | — |
+| [ ] Parcial | `api/model/SerializationVisibility.java` | interface SerializationVisibility | `RegimeRegular/Serialization/ContratoJsonResolver.cs` | — |
 | [x] Implementado | `domain/model/dto/AliquotaAdRemDTO.java` | record AliquotaAdRemDTO | `RegimeRegular/Domain/Model/Dto/AliquotaAdRemDTO.cs` | — |
 | [x] Implementado | `domain/model/dto/AliquotaAdValoremDTO.java` | record AliquotaAdValoremDTO | `RegimeRegular/Domain/Model/Dto/AliquotaAdValoremDTO.cs` | — |
 | [x] Implementado | `domain/model/dto/AliquotaResultadoDTO.java` | record AliquotaResultadoDTO | `RegimeRegular/Domain/Model/Dto/AliquotaResultadoDTO.cs` | FormaAplicacaoEnum, AliquotaNegativaException, AliquotaPadraoNaoEncontradaException, AliquotaReferenciaNaoEncontradaException, FormaAplicacaoNaoDefinidaException, FormaAplicacaoNaoTratadaException |
@@ -584,18 +594,18 @@ A coluna **imports internos** auxilia a ordenar tarefas; caminhos `—` do grupo
 | [ ] Pendente | `config/cache/CaffeineCacheConfig.java` | class CaffeineCacheConfig | — referência de aplicação/HTTP; não portar nesta etapa | — |
 | [ ] Pendente | `config/db/DatabaseValidator.java` | class DatabaseValidator | — referência de aplicação/HTTP; não portar nesta etapa | — |
 | [ ] Pendente | `config/download/DownloadPlatformProperties.java` | class DownloadPlatformProperties | — referência de aplicação/HTTP; não portar nesta etapa | — |
-| [ ] Pendente | `config/JacksonConfig.java` | class JacksonConfig | — referência de aplicação/HTTP; não portar nesta etapa | LocalDateCustomDeserializer, OffsetDateTimeCustomDeserializer |
+| [ ] Parcial | `config/JacksonConfig.java` | class JacksonConfig | `RegimeRegular/Serialization/CalculadoraJson.cs` | LocalDateCustomDeserializer, OffsetDateTimeCustomDeserializer |
 | [ ] Pendente | `config/retry/RetryConfig.java` | class RetryConfig | — referência de aplicação/HTTP; não portar nesta etapa | — |
 | [ ] Pendente | `config/security/WebSecurityConfig.java` | class WebSecurityConfig | — referência de aplicação/HTTP; não portar nesta etapa | — |
-| [ ] Pendente | `config/serializer/BigDecimalTDec0302_04Serializer.java` | class BigDecimalTDec0302_04Serializer | — referência de aplicação/HTTP; não portar nesta etapa | ArredondamentoUtils |
-| [ ] Pendente | `config/serializer/BigDecimalTDec1104OpRTCSerializer.java` | class BigDecimalTDec1104OpRTCSerializer | — referência de aplicação/HTTP; não portar nesta etapa | ArredondamentoUtils |
-| [ ] Pendente | `config/serializer/BigDecimalTDec1302Serializer.java` | class BigDecimalTDec1302Serializer | — referência de aplicação/HTTP; não portar nesta etapa | ArredondamentoUtils |
-| [ ] Pendente | `config/serializer/GenericCustomDeserializer.java` | class GenericCustomDeserializer | — referência de aplicação/HTTP; não portar nesta etapa | — |
-| [ ] Pendente | `config/serializer/LocalDateCustomDeserializer.java` | class LocalDateCustomDeserializer | — referência de aplicação/HTTP; não portar nesta etapa | — |
-| [ ] Pendente | `config/serializer/OffsetDateTimeCustomDeserializer.java` | class OffsetDateTimeCustomDeserializer | — referência de aplicação/HTTP; não portar nesta etapa | — |
-| [ ] Pendente | `config/serializer/StringTcClassTribSerializer.java` | class StringTcClassTribSerializer | — referência de aplicação/HTTP; não portar nesta etapa | — |
-| [ ] Pendente | `config/serializer/StringTCSTSerializer.java` | class StringTCSTSerializer | — referência de aplicação/HTTP; não portar nesta etapa | — |
-| [ ] Pendente | `config/serializer/StringUTribSerializer.java` | class StringUTribSerializer | — referência de aplicação/HTTP; não portar nesta etapa | — |
+| [ ] Parcial | `config/serializer/BigDecimalTDec0302_04Serializer.java` | class BigDecimalTDec0302_04Serializer | `RegimeRegular/Serialization/ExactDecimalJsonConverter.cs` | ArredondamentoUtils |
+| [ ] Parcial | `config/serializer/BigDecimalTDec1104OpRTCSerializer.java` | class BigDecimalTDec1104OpRTCSerializer | `RegimeRegular/Serialization/ExactDecimalJsonConverter.cs` | ArredondamentoUtils |
+| [ ] Parcial | `config/serializer/BigDecimalTDec1302Serializer.java` | class BigDecimalTDec1302Serializer | `RegimeRegular/Serialization/ExactDecimalJsonConverter.cs` | ArredondamentoUtils |
+| [ ] Parcial | `config/serializer/GenericCustomDeserializer.java` | class GenericCustomDeserializer | `RegimeRegular/Serialization/DataJsonConverter.cs` | — |
+| [ ] Parcial | `config/serializer/LocalDateCustomDeserializer.java` | class LocalDateCustomDeserializer | `RegimeRegular/Serialization/DataJsonConverter.cs` | — |
+| [ ] Parcial | `config/serializer/OffsetDateTimeCustomDeserializer.java` | class OffsetDateTimeCustomDeserializer | `RegimeRegular/Serialization/DataJsonConverter.cs` | — |
+| [ ] Parcial | `config/serializer/StringTcClassTribSerializer.java` | class StringTcClassTribSerializer | `RegimeRegular/Serialization/CodigoFiscalJsonConverter.cs` | — |
+| [ ] Parcial | `config/serializer/StringTCSTSerializer.java` | class StringTCSTSerializer | `RegimeRegular/Serialization/CodigoFiscalJsonConverter.cs` | — |
+| [ ] Parcial | `config/serializer/StringUTribSerializer.java` | class StringUTribSerializer | `RegimeRegular/Serialization/CodigoFiscalJsonConverter.cs` | — |
 | [ ] Pendente | `config/xml/JAXBContextConfig.java` | class JAXBContextConfig | — referência de aplicação/HTTP; não portar nesta etapa | InfBPe, InfCte, InfNF3E, InfNFe |
 
 ### 12 — Testes oficiais (175 arquivos)
@@ -616,11 +626,11 @@ A coluna **imports internos** auxilia a ordenar tarefas; caminhos `—` do grupo
 | [ ] Parcial | `api/model/roc/reduce/IBSUFTotalAccumulatorTest.java` | class IBSUFTotalAccumulatorTest | `RegimeRegular.Tests/ModelosRocTests.cs` | DevolucaoTributosDomain, DiferimentoDomain, IBSUFDomain, IBSUFTotalDomain |
 | [ ] Parcial | `api/model/roc/reduce/MonofasiaTotalAccumulatorTest.java` | class MonofasiaTotalAccumulatorTest | `RegimeRegular.Tests/ModelosRocTests.cs` | MonofasiaDomain, MonofasiaPadraoDomain, MonofasiaRetidoAnteriormenteDomain, MonofasiaRetencaoDomain, MonofasiaTotalDomain |
 | [ ] Parcial | `api/model/roc/TributacaoCompraGovernamentalDomainTest.java` | class TributacaoCompraGovernamentalDomainTest | `RegimeRegular.Tests/SaidasECompraGovernamentalTests.cs` | TipoEnteGovernamental |
-| [ ] Pendente | `config/serializer/BigDecimalTDec1104OpRTCSerializerTest.java` | class BigDecimalTDec1104OpRTCSerializerTest, class Wrapper | `RegimeRegular.Tests/config/serializer/BigDecimalTDec1104OpRTCSerializerTest.cs` | — |
-| [ ] Pendente | `config/serializer/LocalDateCustomDeserializerTest.java` | class LocalDateCustomDeserializerTest | `RegimeRegular.Tests/config/serializer/LocalDateCustomDeserializerTest.cs` | — |
+| [x] Implementado | `config/serializer/BigDecimalTDec1104OpRTCSerializerTest.java` | class BigDecimalTDec1104OpRTCSerializerTest, class Wrapper | `RegimeRegular.Tests/SerializacaoTests.cs` | — |
+| [x] Implementado | `config/serializer/LocalDateCustomDeserializerTest.java` | class LocalDateCustomDeserializerTest | `RegimeRegular.Tests/SerializacaoTests.cs` | — |
 | [ ] Pendente | `config/serializer/OffsetDateTimeCustomDeserializerApiIntegrationTest.java` | class OffsetDateTimeCustomDeserializerApiIntegrationTest | `RegimeRegular.Tests/config/serializer/OffsetDateTimeCustomDeserializerApiIntegrationTest.cs` | OperacaoInput, ROCDomain, AvisoDadosSimuladosService, CalculadoraService, VersaoAplicacaoService |
 | [ ] Pendente | `config/serializer/OffsetDateTimeCustomDeserializerJacksonConfigTest.java` | class OffsetDateTimeCustomDeserializerJacksonConfigTest | `RegimeRegular.Tests/config/serializer/OffsetDateTimeCustomDeserializerJacksonConfigTest.cs` | JacksonConfig |
-| [ ] Pendente | `config/serializer/OffsetDateTimeCustomDeserializerTest.java` | class OffsetDateTimeCustomDeserializerTest | `RegimeRegular.Tests/config/serializer/OffsetDateTimeCustomDeserializerTest.cs` | — |
+| [x] Implementado | `config/serializer/OffsetDateTimeCustomDeserializerTest.java` | class OffsetDateTimeCustomDeserializerTest | `RegimeRegular.Tests/SerializacaoTests.cs` | — |
 | [ ] Pendente | `core/util/XmlUtilTest.java` | class XmlUtilTest | `RegimeRegular.Tests/core/util/XmlUtilTest.cs` | TipoDocumento, TipoXml |
 | [ ] Pendente | `domain/service/AvisoDadosSimuladosServiceTest.java` | class CalculadoraServiceTest | `RegimeRegular.Tests/domain/service/AvisoDadosSimuladosServiceTest.cs` | ItemOperacaoInput, OperacaoInput, ImpostoSeletivoInput, TipoWarningDadosSimulados |
 | [ ] Pendente | `domain/service/basecalculo/BaseCalculoUnificadaServiceTest.java` | class BaseCalculoUnificadaServiceTest | `RegimeRegular.Tests/domain/service/basecalculo/BaseCalculoUnificadaServiceTest.cs` | BaseCalculoUnificadaInput, ComponentesBaseCalculoInput, BaseCalculoNatureza, BaseCalculoUnificadaOutput, CampoInvalidoException |

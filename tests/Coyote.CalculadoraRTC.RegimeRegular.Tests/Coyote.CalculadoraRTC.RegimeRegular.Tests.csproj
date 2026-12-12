@@ -26,5 +26,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Coyote.CalculadoraRTC.RegimeRegular\Coyote.CalculadoraRTC.RegimeRegular.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="Fixtures\operacao-oficial.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
 </Project>
