@@ -84,6 +84,18 @@ namespace Coyote.CalculadoraRTC.Core.Tests
         }
 
         [Fact]
+        public void MultiColumnQueryPreservesRowsNullsAnd64BitParameters()
+        {
+            using var connection = database.OpenConnection();
+            var rows = connection.Query("SELECT ?1, ?2, ?3 UNION ALL SELECT ?4, NULL, ?5", 5000000000L, null, "á", -2, "' OR 1=1 --");
+            Assert.Equal(2, rows.Count);
+            Assert.Equal(new string?[] { "5000000000", null, "á" }, rows[0]);
+            Assert.Equal(new string?[] { "-2", null, "' OR 1=1 --" }, rows[1]);
+            Assert.Empty(connection.Query("SELECT NCM_CD FROM NCM WHERE NCM_CD = ?1", "' OR 1=1 --"));
+            Assert.Throws<IOException>(() => connection.Query("DELETE FROM NCM RETURNING NCM_CD"));
+        }
+
+        [Fact]
         public void MissingDatabaseIsNotCreated()
         {
             string missing = Path.Combine(directory, "missing.db");

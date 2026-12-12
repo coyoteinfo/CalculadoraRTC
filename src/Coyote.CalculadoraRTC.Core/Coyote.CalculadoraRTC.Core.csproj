@@ -21,6 +21,7 @@
 		<PackageDownload Include="SourceGear.sqlite3" Version="[$(RtcSqliteVersion)]" />
 		<None Include="buildTransitive/Coyote.CalculadoraRTC.Core.targets" Pack="true" PackagePath="buildTransitive/;build/" />
 		<InternalsVisibleTo Include="Coyote.CalculadoraRTC.Core.Tests" />
+		<InternalsVisibleTo Include="Coyote.CalculadoraRTC.RegimeRegular" />
 	</ItemGroup>
 
 	<PropertyGroup>

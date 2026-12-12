@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Collections.Generic;
 
 namespace Coyote.CalculadoraRTC.Core.Data
 {
@@ -64,6 +65,8 @@ namespace Coyote.CalculadoraRTC.Core.Data
                         Check(sqlite3_bind_null(statement, index));
                     else if (value is int)
                         Check(sqlite3_bind_int(statement, index, (int)value));
+                    else if (value is long)
+                        Check(sqlite3_bind_int64(statement, index, (long)value));
                     else
                     {
                         byte[] bytes = Utf8((string)value);
@@ -83,6 +86,45 @@ namespace Coyote.CalculadoraRTC.Core.Data
             {
                 sqlite3_finalize(statement);
             }
+        }
+
+        internal List<string[]> Query(string sql, params object[] parameters)
+        {
+            IntPtr statement;
+            Check(sqlite3_prepare_v2(this, Utf8(sql), -1, out statement, IntPtr.Zero));
+            try
+            {
+                for (int i = 0; i < parameters.Length; i++)
+                {
+                    object value = parameters[i]; int index = i + 1;
+                    if (value == null) Check(sqlite3_bind_null(statement, index));
+                    else if (value is int) Check(sqlite3_bind_int(statement, index, (int)value));
+                    else if (value is long) Check(sqlite3_bind_int64(statement, index, (long)value));
+                    else
+                    {
+                        byte[] bytes = Utf8((string)value);
+                        Check(sqlite3_bind_text(statement, index, bytes, bytes.Length - 1, new IntPtr(-1)));
+                    }
+                }
+                var rows = new List<string[]>();
+                int count = sqlite3_column_count(statement);
+                while (true)
+                {
+                    int result = sqlite3_step(statement);
+                    if (result == Done) return rows;
+                    if (result != Row) Check(result);
+                    var row = new string[count];
+                    for (int column = 0; column < count; column++)
+                    {
+                        if (sqlite3_column_type(statement, column) == Null) continue;
+                        IntPtr value = sqlite3_column_text(statement, column);
+                        if (value == IntPtr.Zero) throw new IOException("SQLite could not convert the result to text.");
+                        row[column] = Decode(value, sqlite3_column_bytes(statement, column));
+                    }
+                    rows.Add(row);
+                }
+            }
+            finally { sqlite3_finalize(statement); }
         }
 
         private void Check(int result)
@@ -140,6 +182,8 @@ namespace Coyote.CalculadoraRTC.Core.Data
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern int sqlite3_bind_int(IntPtr statement, int index, int value);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern int sqlite3_bind_int64(IntPtr statement, int index, long value);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern int sqlite3_bind_text(IntPtr statement, int index, byte[] value, int length, IntPtr destructor);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern int sqlite3_step(IntPtr statement);
@@ -147,6 +191,8 @@ namespace Coyote.CalculadoraRTC.Core.Data
         private static extern int sqlite3_finalize(IntPtr statement);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern int sqlite3_column_type(IntPtr statement, int index);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern int sqlite3_column_count(IntPtr statement);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern IntPtr sqlite3_column_text(IntPtr statement, int index);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
