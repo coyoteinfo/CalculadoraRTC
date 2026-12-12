@@ -15,7 +15,6 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Api.Model.Output
         {
             if (g1 == null) return g2;
             if (g2 == null) return g1;
-            // O segundo argumento de requireNonNullElse é avaliado mesmo quando o primeiro não é nulo.
             if (g2.Quantidade == null) throw new ArgumentNullException("quantidade");
             if (g2.AliquotaAdRem == null) throw new ArgumentNullException("aliquotaAdRem");
             return new GrupoEtapaMonofasiaOutput { Quantidade = g1.Quantidade ?? g2.Quantidade, AliquotaAdRem = g1.AliquotaAdRem ?? g2.AliquotaAdRem, Valor = (g1.Valor ?? ExactDecimal.Zero).Add(g2.Valor ?? ExactDecimal.Zero) };

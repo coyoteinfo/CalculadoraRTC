@@ -14,8 +14,9 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Api.Model.Output
         {
             if (g1 == null) return g2;
             if (g2 == null) return g1;
+            var valor = (g1.ValorDiferimento ?? ExactDecimal.Zero).Add(g2.ValorDiferimento ?? ExactDecimal.Zero);
             if (g2.PercentualDiferimento == null) throw new ArgumentNullException("percentualDiferimento");
-            return new GrupoDiferimentoMonofasiaOutput { PercentualDiferimento = g1.PercentualDiferimento ?? g2.PercentualDiferimento, ValorDiferimento = (g1.ValorDiferimento ?? ExactDecimal.Zero).Add(g2.ValorDiferimento ?? ExactDecimal.Zero) };
+            return new GrupoDiferimentoMonofasiaOutput { PercentualDiferimento = g1.PercentualDiferimento ?? g2.PercentualDiferimento, ValorDiferimento = valor };
         }
         public override string ToString() { return "GrupoDiferimentoMonofasiaOutput(" + "valorDiferimento=" + (ValorDiferimento == null ? "null" : Coyote.CalculadoraRTC.RegimeRegular.Domain.Service.Exception.FormatacaoMensagem.Formatar("%s", ValorDiferimento)) + ", " + "percentualDiferimento=" + (PercentualDiferimento == null ? "null" : Coyote.CalculadoraRTC.RegimeRegular.Domain.Service.Exception.FormatacaoMensagem.Formatar("%s", PercentualDiferimento)) + ")"; }
         public static BuilderImpl Builder() { return new BuilderImpl(); }

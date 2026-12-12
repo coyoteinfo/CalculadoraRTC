@@ -1,3 +1,4 @@
+#nullable disable
 using System;
 using System.Collections.Generic;
 using Coyote.CalculadoraRTC.Core.Numerics;
@@ -12,6 +13,33 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Tests
     public class SaidasECompraGovernamentalTests
     {
         private static ExactDecimal D(string valor) { return ExactDecimal.Parse(valor); }
+
+        [Theory]
+        [InlineData(true, true)] [InlineData(true, false)] [InlineData(false, true)] [InlineData(false, false)]
+        public void MergeExigeSegundoValorEmCadaPropriedade(bool primeiro, bool segundo)
+        {
+            ExactDecimal a = primeiro ? D("1.0") : null;
+            ExactDecimal b = segundo ? D("2.0") : null;
+            var etapa1 = new GrupoEtapaMonofasiaOutput { Quantidade = a, AliquotaAdRem = D("4") };
+            var etapa2 = new GrupoEtapaMonofasiaOutput { Quantidade = b, AliquotaAdRem = D("5") };
+            var taxa1 = new GrupoEtapaMonofasiaOutput { Quantidade = D("4"), AliquotaAdRem = a };
+            var taxa2 = new GrupoEtapaMonofasiaOutput { Quantidade = D("5"), AliquotaAdRem = b };
+            var diferimento1 = new GrupoDiferimentoMonofasiaOutput { PercentualDiferimento = a };
+            var diferimento2 = new GrupoDiferimentoMonofasiaOutput { PercentualDiferimento = b };
+            if (!segundo)
+            {
+                Assert.Throws<ArgumentNullException>(() => GrupoEtapaMonofasiaOutput.Merge(etapa1, etapa2));
+                Assert.Throws<ArgumentNullException>(() => GrupoEtapaMonofasiaOutput.Merge(taxa1, taxa2));
+                Assert.Throws<ArgumentNullException>(() => GrupoDiferimentoMonofasiaOutput.Merge(diferimento1, diferimento2));
+            }
+            else
+            {
+                var esperado = a ?? b;
+                Assert.Equal(esperado, GrupoEtapaMonofasiaOutput.Merge(etapa1, etapa2).Quantidade);
+                Assert.Equal(esperado, GrupoEtapaMonofasiaOutput.Merge(taxa1, taxa2).AliquotaAdRem);
+                Assert.Equal(esperado, GrupoDiferimentoMonofasiaOutput.Merge(diferimento1, diferimento2).PercentualDiferimento);
+            }
+        }
 
         [Fact]
         public void MergeMonofasiaPreservaNulosEscalasEValores()
