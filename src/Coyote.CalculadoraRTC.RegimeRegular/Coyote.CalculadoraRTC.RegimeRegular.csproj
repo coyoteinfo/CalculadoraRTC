@@ -6,5 +6,11 @@
 		<Nullable>disable</Nullable>
 		<ImplicitUsings>disable</ImplicitUsings>
 	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\Coyote.CalculadoraRTC.Core\Coyote.CalculadoraRTC.Core.csproj" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(TargetFramework)' == 'net45'">
+		<Reference Include="System.Numerics" />
+	</ItemGroup>
 
 </Project>

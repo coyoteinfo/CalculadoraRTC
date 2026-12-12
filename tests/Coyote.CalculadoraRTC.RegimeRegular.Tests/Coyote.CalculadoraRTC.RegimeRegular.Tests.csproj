@@ -23,5 +23,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Coyote.CalculadoraRTC.RegimeRegular\Coyote.CalculadoraRTC.RegimeRegular.csproj" />
+  </ItemGroup>
 
 </Project>
