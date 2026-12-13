@@ -16,6 +16,8 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
     {
         private readonly OfficialDatabase database;
         private readonly DadosTributarios dados;
+        private readonly ValidacaoNomenclaturaService validacaoNomenclatura;
+        private readonly BaseCalculoService calculoBase = new BaseCalculoService();
         private readonly CalculoCbsIbsService calculoCbsIbs = new CalculoCbsIbsService();
         private readonly CalculoImpostoSeletivoService calculoIs = new CalculoImpostoSeletivoService();
         private readonly CalculoMonofasiaService calculoMonofasia = new CalculoMonofasiaService();
@@ -24,6 +26,7 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
         {
             database = new OfficialDatabase(caminhoSqlite);
             dados = new DadosTributarios(database);
+            validacaoNomenclatura = new ValidacaoNomenclaturaService(dados, database);
         }
 
         public ResultadoOperacao Calcular(Operacao operacao)
@@ -67,6 +70,16 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
                     {
                         throw Entrada("REG-038", "tpDoc", "Tipo de documento não tratado.");
                     }
+                }
+
+                if (operacao.DataFatoGerador.Year >= 2027)
+                {
+                    AdicionarAviso(resultado.Avisos, "6: Dados de cálculos simulados para fatos geradores a partir de 2027.");
+                }
+                else if (operacao.DataFatoGerador.Year == 2026
+                    && operacao.Itens.Any(item => item != null && (item.Cst == "010" || item.Cst == "220" || item.Cst == "221")))
+                {
+                    AdicionarAviso(resultado.Avisos, "5: Alíquotas fictícias utilizadas na referência oficial.");
                 }
 
                 foreach (ItemOperacao item in operacao.Itens)
@@ -144,14 +157,14 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
                 ValidarItem(original);
                 ItemOperacao item = CopiarItem(original);
                 DateTime data = operacao.DataFatoGerador.Date;
-                ValidarBase(item);
-                ValidarNomenclatura(item, data);
+                validacaoNomenclatura.Normalizar(item, documento);
 
-                if (documento != null && (!string.IsNullOrWhiteSpace(item.Ncm) || !string.IsNullOrWhiteSpace(item.Nbs)))
+                if (!calculoBase.Calcular(item, operacao.TipoDocumento, data.Year, avisos))
                 {
-                    throw NaoImplementado("As regras complementares de nomenclatura por documento ainda não estão implementadas.");
+                    ValidarBase(item);
                 }
 
+                validacaoNomenclatura.ValidarExistencia(item, data);
                 SituacaoTributaria situacao = dados.BuscarCst(item.Cst, 2, data);
 
                 if (situacao == null)
@@ -162,11 +175,6 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
                 ValidarAliquotasNominais(item, situacao, data);
                 ClassificacaoTributaria classificacao = BuscarClassificacao(item.ClassificacaoTributaria, item.Cst, 2, data, documento);
                 TratamentoTributario tratamento = BuscarTratamento(classificacao, data);
-
-                if (dados.TemNcm(classificacao.Id, data) || dados.TemNbs(classificacao.Id, data))
-                {
-                    throw NaoImplementado("A validação complementar de nomenclatura desta classificação ainda não está implementada.");
-                }
 
                 if (tratamento.ExigeDesoneracao == true)
                 {
@@ -184,10 +192,6 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
                         throw Entrada("REG-010", "tributacaoRegular", "Classificação incompatível com suspensão.");
                     }
 
-                    if (dados.TemNcm(classificacao.Id, data) || dados.TemNbs(classificacao.Id, data))
-                    {
-                        throw NaoImplementado("A validação complementar de nomenclatura ainda não está implementada.");
-                    }
                 }
                 else
                 {
@@ -202,6 +206,15 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
                     }
 
                     item.TributacaoRegular = null;
+                }
+
+                validacaoNomenclatura.Validar(item, classificacao, documento, data);
+                if (situacao.Monofasia != true
+                    && (tratamento.PossuiMonofasia == true || classificacao.MonofasiaPadrao == true
+                        || classificacao.MonofasiaRetencao == true || classificacao.MonofasiaRetida == true
+                        || classificacao.MonofasiaDiferimento == true))
+                {
+                    throw NaoImplementado("Tratamento monofásico sem grupo monofásico aplicável.");
                 }
 
                 resultado.ImpostoSeletivo = CalcularImpostoSeletivo(item, data, documento);
@@ -233,6 +246,12 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
                             resultado.Cbs, resultado.IbsEstadual, resultado.IbsMunicipal,
                             operacao.CompraGovernamental.TipoEnte, data, dados);
                     }
+                }
+
+                if (situacao.IbsCbs != true && situacao.Monofasia != true
+                    && (tratamento.PossuiAjuste == true || tratamento.PossuiRedutor == true))
+                {
+                    throw NaoImplementado("Tratamento tributário ainda não implementado.");
                 }
 
                 resultado.Estado = item.AliquotasNominais == null ? EstadoItem.Calculado : EstadoItem.CalculoSimulado;
@@ -279,14 +298,63 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
             ValidarCodigo(item.Cst, 3, "cst");
             ValidarCodigo(item.ClassificacaoTributaria, 6, "cClassTrib");
 
-            if (item.BaseCalculo < 0 || item.Quantidade < 0)
+            ValidarDecimal(item.BaseCalculo, 13, 2, true, "baseCalculo");
+            ValidarDecimal(item.Quantidade, 11, 4, false, "quantidade");
+
+            if (item.ImpostoSeletivo != null)
             {
-                throw Entrada("VAL-013", "baseCalculo", "Valores negativos não são permitidos.");
+                ValidarDecimal(item.ImpostoSeletivo.BaseCalculo, 13, 2, true, "impostoSeletivo/baseCalculo");
+                ValidarDecimal(item.ImpostoSeletivo.Quantidade, 11, 4, true, "impostoSeletivo/quantidade");
+                ValidarDecimal(item.ImpostoSeletivo.ImpostoInformado, 13, 2, true, "impostoSeletivo/impostoInformado");
             }
 
-            if (TemComponentes(item.ComponentesBaseCalculo))
+            if (item.AliquotasNominais != null)
             {
-                throw NaoImplementado("Composição ou validação de base por componentes ainda não implementada.");
+                ValidarAliquota(item.AliquotasNominais.Cbs, "aliquotasNominais/cbs");
+                ValidarAliquota(item.AliquotasNominais.IbsEstadual, "aliquotasNominais/ibsEstadual");
+                ValidarAliquota(item.AliquotasNominais.IbsMunicipal, "aliquotasNominais/ibsMunicipal");
+                ValidarAliquota(item.AliquotasNominais.ImpostoSeletivoAdValorem, "aliquotasNominais/impostoSeletivo/adValorem");
+
+                if (item.AliquotasNominais.ImpostoSeletivoAdRem < 0)
+                {
+                    throw Entrada("VAL-007", "aliquotasNominais/impostoSeletivo/adRem", "Alíquota deve ser positiva ou zero.");
+                }
+            }
+        }
+
+        private static void ValidarAliquota(decimal? valor, string campo)
+        {
+            ValidarDecimal(valor, 3, 4, true, campo);
+
+            if (valor > 100m)
+            {
+                throw Entrada("VAL-008", campo, "Alíquota não pode ser superior a 100.");
+            }
+        }
+
+        private static void ValidarDecimal(decimal? valor, int inteiros, int fracao, bool positivo, string campo)
+        {
+            if (!valor.HasValue)
+            {
+                return;
+            }
+
+            if (positivo && valor.Value < 0)
+            {
+                throw Entrada("VAL-013", campo, "Valor deve ser positivo ou zero.");
+            }
+
+            int escala = (decimal.GetBits(valor.Value)[3] >> 16) & 255;
+            decimal limite = 1m;
+
+            for (int indice = 0; indice < inteiros; indice++)
+            {
+                limite *= 10m;
+            }
+
+            if (escala > fracao || valor.Value >= limite || valor.Value <= -limite)
+            {
+                throw Entrada("VAL-010", campo, "Quantidade de dígitos inválida.");
             }
         }
 
@@ -308,16 +376,6 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
             }
         }
 
-        private static bool TemComponentes(ComponentesBaseCalculo componentes)
-        {
-            return componentes != null && (componentes.VProd.HasValue || componentes.VFrete.HasValue
-                || componentes.VSeg.HasValue || componentes.VOutro.HasValue || componentes.VII.HasValue
-                || componentes.VIS.HasValue || componentes.VDesc.HasValue || componentes.VPIS.HasValue
-                || componentes.VCOFINS.HasValue || componentes.VICMS.HasValue || componentes.VICMSUFDest.HasValue
-                || componentes.VFCP.HasValue || componentes.VFCPUFDest.HasValue || componentes.VICMSMono.HasValue
-                || componentes.VISSQN.HasValue);
-        }
-
         private static ItemOperacao CopiarItem(ItemOperacao item)
         {
             return new ItemOperacao
@@ -330,7 +388,15 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
                 BaseCalculo = item.BaseCalculo,
                 Quantidade = item.Quantidade ?? 1m,
                 Unidade = item.Unidade ?? "UN",
-                ImpostoSeletivo = item.ImpostoSeletivo,
+                ImpostoSeletivo = item.ImpostoSeletivo == null ? null : new ImpostoSeletivoInput
+                {
+                    Cst = item.ImpostoSeletivo.Cst,
+                    ClassificacaoTributaria = item.ImpostoSeletivo.ClassificacaoTributaria,
+                    BaseCalculo = item.ImpostoSeletivo.BaseCalculo,
+                    Quantidade = item.ImpostoSeletivo.Quantidade,
+                    Unidade = item.ImpostoSeletivo.Unidade,
+                    ImpostoInformado = item.ImpostoSeletivo.ImpostoInformado
+                },
                 TributacaoRegular = item.TributacaoRegular,
                 AliquotasNominais = item.AliquotasNominais,
                 ComponentesBaseCalculo = item.ComponentesBaseCalculo
@@ -374,27 +440,6 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
             else if (!imposto.HasValue && item.BaseCalculo.Value < baseIs.Value)
             {
                 throw Entrada("REG-027", "baseCalculo", "Base inferior à base do Imposto Seletivo.");
-            }
-        }
-
-        private void ValidarNomenclatura(ItemOperacao item, DateTime data)
-        {
-            bool ncm = !string.IsNullOrWhiteSpace(item.Ncm);
-            bool nbs = !string.IsNullOrWhiteSpace(item.Nbs);
-
-            if (ncm && nbs)
-            {
-                throw Entrada("REG-001", "ncm", "NCM e NBS não podem ser informadas simultaneamente.");
-            }
-
-            if (ncm && !database.NcmExists(item.Ncm, data))
-            {
-                throw Entrada("REG-002", "ncm", "NCM não encontrada ou fora de vigência.");
-            }
-
-            if (nbs && !database.NbsExists(item.Nbs, data))
-            {
-                throw Entrada("REG-003", "nbs", "NBS não encontrada ou fora de vigência.");
             }
         }
 
@@ -479,6 +524,7 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
         {
             ExactDecimal adValorem = null;
             ExactDecimal adRem = null;
+            bool possuiIncidencia = false;
 
             if (item.ImpostoSeletivo != null && item.AliquotasNominais != null)
             {
@@ -488,13 +534,34 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
 
             if (!string.IsNullOrWhiteSpace(item.Ncm) && item.Ncm.Length == 8)
             {
-                adValorem = adValorem ?? dados.BuscarAdValoremNcm(item.Ncm, 1, data);
-                AliquotaAdRem resultadoAdRem = dados.BuscarAdRemNcm(item.Ncm, 1, data);
-                adRem = adRem ?? (resultadoAdRem == null ? null : resultadoAdRem.Valor);
+                if (adValorem == null)
+                {
+                    adValorem = dados.BuscarAdValoremNcm(item.Ncm, 1, data);
+                }
+
+                if (adRem == null)
+                {
+                    AliquotaAdRem resultadoAdRem = dados.BuscarAdRemNcm(item.Ncm, 1, data);
+                    possuiIncidencia = resultadoAdRem != null;
+                    adRem = resultadoAdRem == null ? null : resultadoAdRem.Valor;
+                }
+
+                if (adValorem == null && adRem == null && data.Year >= 2027)
+                {
+                    possuiIncidencia = possuiIncidencia || dados.ExisteAdValoremNcm(item.Ncm, 1, data);
+                }
             }
             else if (!string.IsNullOrWhiteSpace(item.Nbs) && item.Nbs.Length == 9)
             {
-                adValorem = adValorem ?? dados.BuscarAdValoremNbs(item.Nbs, 1, null, data);
+                if (adValorem == null)
+                {
+                    adValorem = dados.BuscarAdValoremNbs(item.Nbs, 1, null, data);
+
+                    if (adValorem == null && data.Year >= 2027)
+                    {
+                        possuiIncidencia = dados.ExisteAdValoremNbs(item.Nbs, 1, data);
+                    }
+                }
             }
 
             ClassificacaoTributaria classificacao = null;
@@ -515,6 +582,16 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
 
             if (adValorem == null && adRem == null)
             {
+                if (possuiIncidencia && item.ImpostoSeletivo == null)
+                {
+                    throw Entrada("REG-013", "impostoSeletivo", "Dados do Imposto Seletivo obrigatórios.");
+                }
+
+                if (possuiIncidencia)
+                {
+                    throw Entrada("REG-035", "aliquotasNominais/impostoSeletivo", "Alíquota do Imposto Seletivo não informada.");
+                }
+
                 return null;
             }
 
@@ -537,6 +614,11 @@ namespace Coyote.CalculadoraRTC.RegimeRegular
                 || item.ImpostoSeletivo.Quantidade.Value <= 0 || string.IsNullOrWhiteSpace(item.ImpostoSeletivo.Unidade)))
             {
                 throw Entrada("REG-023", "impostoSeletivo", "Quantidade e unidade são obrigatórias para alíquota ad rem.");
+            }
+
+            if (item.Quantidade <= 0)
+            {
+                throw Entrada("REG-023", "quantidade", "Quantidade do item deve ser maior que zero.");
             }
 
             return calculoIs.Calcular(item.ImpostoSeletivo, BuscarTratamento(classificacao, data), adValorem, adRem);

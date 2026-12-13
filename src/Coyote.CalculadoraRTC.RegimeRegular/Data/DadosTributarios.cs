@@ -153,14 +153,24 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Data
 
         internal ExactDecimal BuscarAdValoremNcm(string ncm, long tributo, DateTime data)
         {
-            var r = Unica(@"SELECT v.AADV_VALOR FROM ALIQUOTA_AD_VALOREM_PRODUTO a JOIN ALIQUOTA_AD_VALOREM v ON v.AADV_ID = a.AAVP_AADV_ID
+            var resultado = ConsultarAdValoremNcm(ncm, tributo, data);
+            return resultado == null ? null : Numero(resultado[0]);
+        }
+
+        internal bool ExisteAdValoremNcm(string ncm, long tributo, DateTime data)
+        {
+            return ConsultarAdValoremNcm(ncm, tributo, data) != null;
+        }
+
+        private string[] ConsultarAdValoremNcm(string ncm, long tributo, DateTime data)
+        {
+            return Unica(@"SELECT v.AADV_VALOR FROM ALIQUOTA_AD_VALOREM_PRODUTO a JOIN ALIQUOTA_AD_VALOREM v ON v.AADV_ID = a.AAVP_AADV_ID
                 WHERE EXISTS (SELECT 1 FROM NCM n WHERE n.NCM_CD = ?1) AND a.AAVP_NCM_CD = SUBSTR(?1,1,LENGTH(a.AAVP_NCM_CD))
                 AND v.AADV_TBTO_ID = ?2 AND ?3 BETWEEN a.AAVP_INICIO_VIGENCIA AND COALESCE(a.AAVP_FIM_VIGENCIA,?3)
                 AND NOT EXISTS (SELECT 1 FROM EXCECAO_AD_VALOREM_PRODUTO e WHERE e.EAVP_AAVP_ID = a.AAVP_ID
                     AND (e.EAVP_NCM_CD = SUBSTR(?1,1,LENGTH(e.EAVP_NCM_CD)) OR e.EAVP_NCM_CD = SUBSTR(a.AAVP_NCM_CD,1,LENGTH(e.EAVP_NCM_CD)))
                     AND ?3 BETWEEN e.EAVP_INICIO_VIGENCIA AND COALESCE(e.EAVP_FIM_VIGENCIA,?3))
                 ORDER BY LENGTH(a.AAVP_NCM_CD) DESC LIMIT 1", ncm, tributo, Data(data));
-            return r == null ? null : Numero(r[0]);
         }
 
         internal AliquotaAdRem BuscarAdRemNcm(string ncm, long tributo, DateTime data)
@@ -178,15 +188,26 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Data
 
         internal ExactDecimal BuscarAdValoremNbs(string nbs, long tributo, long? classificacao, DateTime data)
         {
-            var r = Unica(@"SELECT v.AADV_VALOR FROM ALIQUOTA_AD_VALOREM_SERVICO a JOIN ALIQUOTA_AD_VALOREM v ON v.AADV_ID = a.AAVS_AADV_ID
+            var resultado = ConsultarAdValoremNbs(nbs, tributo, classificacao, data, false);
+            return resultado == null ? null : Numero(resultado[0]);
+        }
+
+        internal bool ExisteAdValoremNbs(string nbs, long tributo, DateTime data)
+        {
+            return ConsultarAdValoremNbs(nbs, tributo, null, data, true) != null;
+        }
+
+        private string[] ConsultarAdValoremNbs(string nbs, long tributo, long? classificacao, DateTime data, bool somenteExistencia)
+        {
+            return Unica(@"SELECT v.AADV_VALOR FROM ALIQUOTA_AD_VALOREM_SERVICO a JOIN ALIQUOTA_AD_VALOREM v ON v.AADV_ID = a.AAVS_AADV_ID
                 WHERE EXISTS (SELECT 1 FROM NBS n WHERE n.NBS_CD = ?1) AND a.AAVS_NBS_CD = SUBSTR(?1,1,LENGTH(a.AAVS_NBS_CD))
                 AND v.AADV_TBTO_ID = ?2 AND (?3 IS NULL OR v.AADV_CLTR_ID = ?3)
                 AND ?4 BETWEEN a.AAVS_INICIO_VIGENCIA AND COALESCE(a.AAVS_FIM_VIGENCIA,?4)
                 AND NOT EXISTS (SELECT 1 FROM EXCECAO_AD_VALOREM_SERVICO e WHERE e.EAVS_AAVS_ID = a.AAVS_ID
                     AND (e.EAVS_NBS_CD = SUBSTR(?1,1,LENGTH(e.EAVS_NBS_CD)) OR e.EAVS_NBS_CD = SUBSTR(a.AAVS_NBS_CD,1,LENGTH(e.EAVS_NBS_CD)))
                     AND ?4 BETWEEN e.EAVS_INICIO_VIGENCIA AND COALESCE(e.EAVS_FIM_VIGENCIA,?4))
-                ORDER BY LENGTH(a.AAVS_NBS_CD) DESC", nbs, tributo, classificacao, Data(data));
-            return r == null ? null : Numero(r[0]);
+                ORDER BY LENGTH(a.AAVS_NBS_CD) DESC" + (somenteExistencia ? " LIMIT 1" : ""),
+                nbs, tributo, classificacao, Data(data));
         }
 
         internal ExactDecimal BuscarAdValoremClassificacao(long tributo, long classificacao, DateTime data)
