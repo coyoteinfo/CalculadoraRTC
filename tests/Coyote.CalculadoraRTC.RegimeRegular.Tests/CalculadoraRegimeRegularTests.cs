@@ -452,6 +452,70 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Tests
             Assert.Null(resultado.Totais);
         }
 
+        [Theory]
+        [InlineData("100", "5", "ACRESCIMO", "105")]
+        [InlineData("100", "15", "DECRESCIMO", "85")]
+        [InlineData("100", "25", "SUBSTITUICAO", "25")]
+        [InlineData("50", "0", "ACRESCIMO", "50")]
+        [InlineData("50", "0", "DECRESCIMO", "50")]
+        [InlineData("12.345", "2.655", "ACRESCIMO", "15")]
+        [InlineData("25.750", "5.250", "DECRESCIMO", "20.5")]
+        public void AliquotaAplicavelComValoresDoTesteJava(
+            string referencia, string padrao, string forma, string esperada)
+        {
+            PrepararCalculadora();
+            Executar("UPDATE ALIQUOTA_REFERENCIA SET ALRE_VALOR = " + referencia + " WHERE ALRE_ID = 1; "
+                + "INSERT INTO ALIQUOTA_PADRAO(ALPA_ID,ALPA_VALOR,ALPA_ALRE_ID,ALPA_FORMA_APLICACAO,ALPA_INICIO_VIGENCIA) "
+                + "VALUES(9," + padrao + ",1,'" + forma + "','2026-01-01')");
+            var operacao = OperacaoTeste();
+            operacao.Itens.Add(ItemTeste(1));
+
+            var resultado = new CalculadoraRegimeRegular(path).Calcular(operacao);
+
+            Assert.Equal(EstadoItem.Calculado, resultado.Itens[0].Estado);
+            Assert.Equal(decimal.Parse(esperada, CultureInfo.InvariantCulture), resultado.Itens[0].Cbs.Aliquota);
+        }
+
+        [Fact]
+        public void ObservabilidadePreservaAusenciaDoGrupoEmImunidade()
+        {
+            PrepararCalculadora();
+            Executar(@"UPDATE SITUACAO_TRIBUTARIA SET SITR_CD = '410', SITR_IND_GIBSCBS = 0;
+                UPDATE CLASSIFICACAO_TRIBUTARIA SET CLTR_CD = '410001';");
+            var operacao = OperacaoTeste();
+            var item = ItemTeste(1);
+            item.Cst = "410";
+            item.ClassificacaoTributaria = "410001";
+            operacao.Itens.Add(item);
+
+            var resultado = new CalculadoraRegimeRegular(path).Calcular(operacao);
+
+            Assert.Equal(EstadoItem.Calculado, resultado.Itens[0].Estado);
+            Assert.Null(resultado.Itens[0].Cbs);
+            Assert.Null(resultado.Itens[0].IbsEstadual);
+            Assert.Null(resultado.Itens[0].IbsMunicipal);
+        }
+
+        [Fact]
+        public void DivergenciaDeVisEImpostoInformadoBloqueiaBaseDeclaradaInconsistente()
+        {
+            PrepararCalculadora();
+            Executar("UPDATE TIPO_DFE SET TPDF_FIM_VIGENCIA = NULL WHERE TPDF_TIPO = 55");
+            var operacao = OperacaoTeste();
+            operacao.TipoDocumento = 55;
+            operacao.DataFatoGerador = new DateTime(2027, 1, 1);
+            var item = ItemTeste(1);
+            item.ComponentesBaseCalculo = new ComponentesBaseCalculo { VProd = 200m, VIS = 15m };
+            item.ImpostoSeletivo = new ImpostoSeletivoInput { BaseCalculo = 200m, ImpostoInformado = 10m };
+            operacao.Itens.Add(item);
+
+            var resultado = new CalculadoraRegimeRegular(path).Calcular(operacao);
+
+            Assert.Equal(EstadoItem.InconsistenciaEntrada, resultado.Itens[0].Estado);
+            Assert.Equal("REG-034", resultado.Itens[0].Erros[0].Codigo);
+            Assert.Null(resultado.Totais);
+        }
+
         private void PrepararCalculadora()
         {
             Executar(@"DELETE FROM NCM_APLICAVEL;
