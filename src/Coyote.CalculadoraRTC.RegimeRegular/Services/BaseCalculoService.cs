@@ -66,6 +66,15 @@ namespace Coyote.CalculadoraRTC.RegimeRegular.Services
 
                 if (ano >= 2027 && ano <= 2033 && componentes.VIS.HasValue)
                 {
+                    if (item.ImpostoSeletivo.ImpostoInformado.HasValue &&
+                        componentes.VIS.Value != item.ImpostoSeletivo.ImpostoInformado.Value)
+                    {
+                        throw Erro(
+                            "REG-023",
+                            "gComponentesBC/vIS",
+                            "O valor do Imposto Seletivo nos componentes diverge do imposto informado.");
+                    }
+
                     isComponente = ConversaoDecimal.ParaExato(componentes.VIS);
                 }
 
