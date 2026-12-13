@@ -27,6 +27,19 @@
 	<PropertyGroup>
 		<RtcSqliteNativeRoot>$(NuGetPackageRoot)sourcegear.sqlite3/$(RtcSqliteVersion)/runtimes</RtcSqliteNativeRoot>
 	</PropertyGroup>
+	<PropertyGroup>
+		<Version>0.1.0-beta.1</Version>
+		<Authors>Coyote Informática</Authors>
+		<Company>Coyote Informática</Company>
+		<Copyright>Copyright © 2026 Coyote Informática</Copyright>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageProjectUrl>https://github.com/coyoteinfo/CalculadoraRTC</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/coyoteinfo/CalculadoraRTC</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageTags>RTC;CBS;IBS;IS;Reforma Tributária;Brasil</PackageTags>
+		<PackageReleaseNotes>Primeira versão beta. Referência Java 1.7.3 e SQLite V0074.</PackageReleaseNotes>
+		<Description>Infraestrutura compartilhada para as calculadoras da Reforma Tributária do Consumo, com aritmética de precisão arbitrária e acesso à base SQLite oficial.</Description>
+	</PropertyGroup>
 	<ItemGroup>
 		<None Include="$(RtcSqliteNativeRoot)/../LICENSE.txt" Pack="true" PackagePath="SQLite-LICENSE.txt" />
 		<None Include="$(RtcSqliteNativeRoot)/**/e_sqlite3.dll;$(RtcSqliteNativeRoot)/**/libe_sqlite3.so;$(RtcSqliteNativeRoot)/**/libe_sqlite3.dylib"

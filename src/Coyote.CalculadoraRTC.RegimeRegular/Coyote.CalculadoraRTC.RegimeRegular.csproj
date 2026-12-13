@@ -10,5 +10,22 @@
 		<ProjectReference Include="..\Coyote.CalculadoraRTC.Core\Coyote.CalculadoraRTC.Core.csproj" />
 		<InternalsVisibleTo Include="Coyote.CalculadoraRTC.RegimeRegular.Tests" />
 	</ItemGroup>
-
+	<ItemGroup>
+		<None Include="..\..\THIRD-PARTY-NOTICES.txt"
+			  Pack="true"
+			  PackagePath="" />
+	</ItemGroup>
+	<PropertyGroup>
+		<Version>0.1.0-beta.1</Version>
+		<Authors>Coyote Informática</Authors>
+		<Company>Coyote Informática</Company>
+		<Copyright>Copyright © 2026 Coyote Informática</Copyright>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageProjectUrl>https://github.com/coyoteinfo/CalculadoraRTC</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/coyoteinfo/CalculadoraRTC</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageTags>RTC;CBS;IBS;IS;Reforma Tributária;Brasil</PackageTags>
+		<PackageReleaseNotes>Primeira versão beta. Referência Java 1.7.3 e SQLite V0074.</PackageReleaseNotes>
+		<Description>Implementação independente em .NET da calculadora da Reforma Tributária do Consumo para o Regime Regular, com cálculo de CBS, IBS e Imposto Seletivo.</Description>
+	</PropertyGroup>
 </Project>
